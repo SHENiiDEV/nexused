@@ -169,7 +169,7 @@ class B2BInvoiceService
         $isCorporate = (bool) $transaction->company_id || (($transaction->metadata['type'] ?? '') === 'b2b_license');
 
         if ($isCorporate) {
-            $company = $transaction->company ?? $user?->company ?? Company::first();
+            $company = $transaction->company ?? $user?->company;
             if ($company && $user) {
                 $seats = $transaction->metadata['seats'] ?? 10;
                 $title = $transaction->metadata['course_title'] ?? 'Corporate Training Package';

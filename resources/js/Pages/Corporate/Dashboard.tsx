@@ -15,7 +15,7 @@ import {
     TrendingUp,
     Users,
 } from 'lucide-react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 
 interface EmployeeMetric {
     id: number;
@@ -29,51 +29,48 @@ interface EmployeeMetric {
     created_at: string;
 }
 
-interface PlatformUser {
-    id: number;
-    name: string;
-    email: string;
-    role: string;
-}
-
 interface DashboardProps {
     organization: Company;
     employees: EmployeeMetric[];
     invoices: Invoice[];
     courses: Course[];
-    availableUsers?: PlatformUser[];
+    availableSeats: number;
 }
 
-export default function Dashboard({ organization, employees, invoices, courses, availableUsers = [] }: DashboardProps) {
+export default function Dashboard({ organization, employees, invoices, courses, availableSeats }: DashboardProps) {
     const [inviteMode, setInviteMode] = useState<'platform' | 'email'>('platform');
-    const [selectedUserId, setSelectedUserId] = useState<number | ''>('');
+    const [memberEmail, setMemberEmail] = useState('');
     const [inviteName, setInviteName] = useState('');
     const [inviteEmail, setInviteEmail] = useState('');
     const [selectedCourseId, setSelectedCourseId] = useState<number | ''>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
 
     const seatUsagePercent = Math.round((organization.used_seats / Math.max(1, organization.max_seats)) * 100);
 
+    const switchInviteMode = (mode: 'platform' | 'email') => {
+        setInviteMode(mode);
+        setErrors({});
+    };
+
     const handleAddPlatformUser = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!selectedUserId) return;
         setIsSubmitting(true);
+        setErrors({});
 
         router.post(
             '/corporate/add-platform-user',
             {
-                user_id: selectedUserId,
+                email: memberEmail,
                 course_id: selectedCourseId || null,
             },
             {
                 onSuccess: () => {
-                    setSelectedUserId('');
+                    setMemberEmail('');
                     setSelectedCourseId('');
-                    setIsSubmitting(false);
                 },
-                onError: () => {
-                    setIsSubmitting(false);
-                },
+                onError: setErrors,
+                onFinish: () => setIsSubmitting(false),
             }
         );
     };
@@ -81,6 +78,7 @@ export default function Dashboard({ organization, employees, invoices, courses, 
     const handleInvite = (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
+        setErrors({});
 
         router.post(
             '/corporate/invite',
@@ -94,11 +92,9 @@ export default function Dashboard({ organization, employees, invoices, courses, 
                     setInviteName('');
                     setInviteEmail('');
                     setSelectedCourseId('');
-                    setIsSubmitting(false);
                 },
-                onError: () => {
-                    setIsSubmitting(false);
-                },
+                onError: setErrors,
+                onFinish: () => setIsSubmitting(false),
             }
         );
     };
@@ -254,15 +250,31 @@ export default function Dashboard({ organization, employees, invoices, courses, 
                                 <h3 className="text-base font-bold text-slate-950">Add Team Member</h3>
                             </div>
                             <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 font-semibold">
-                                {organization.max_seats - organization.used_seats} seats left
+                                {availableSeats} {availableSeats === 1 ? 'seat' : 'seats'} left
                             </span>
                         </div>
+
+                        {availableSeats === 0 && (
+                            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 leading-relaxed">
+                                You have no seats to hand out. Open any course and choose{' '}
+                                <span className="font-semibold">Corporate B2B Team License</span> to buy them.{' '}
+                                <Link href="/courses" className="font-semibold underline underline-offset-2 hover:no-underline">
+                                    Browse courses
+                                </Link>
+                            </div>
+                        )}
+
+                        {errors.seats && (
+                            <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs font-medium text-rose-800">
+                                {errors.seats}
+                            </div>
+                        )}
 
                         {/* Mode Switcher */}
                         <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
                             <button
                                 type="button"
-                                onClick={() => setInviteMode('platform')}
+                                onClick={() => switchInviteMode('platform')}
                                 className={`py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                                     inviteMode === 'platform'
                                         ? 'bg-white text-slate-950 shadow-xs'
@@ -273,7 +285,7 @@ export default function Dashboard({ organization, employees, invoices, courses, 
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setInviteMode('email')}
+                                onClick={() => switchInviteMode('email')}
                                 className={`py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                                     inviteMode === 'email'
                                         ? 'bg-white text-slate-950 shadow-xs'
@@ -287,25 +299,25 @@ export default function Dashboard({ organization, employees, invoices, courses, 
                         {inviteMode === 'platform' ? (
                             <form onSubmit={handleAddPlatformUser} className="space-y-4">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Select Platform User
+                                    <label htmlFor="member-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                        Account Email
                                     </label>
-                                    <select
+                                    <input
+                                        id="member-email"
+                                        type="email"
                                         required
-                                        value={selectedUserId}
-                                        onChange={(e) => setSelectedUserId(e.target.value ? Number(e.target.value) : '')}
-                                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-slate-800"
-                                    >
-                                        <option value="">Select registered user...</option>
-                                        {availableUsers.map((u) => (
-                                            <option key={u.id} value={u.id}>
-                                                {u.name} ({u.email})
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {availableUsers.length === 0 && (
-                                        <p className="text-[11px] text-slate-400 mt-1">
-                                            No other unregistered platform users found.
+                                        value={memberEmail}
+                                        onChange={(e) => setMemberEmail(e.target.value)}
+                                        placeholder="jane.doe@company.com"
+                                        aria-describedby="member-email-hint"
+                                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-800"
+                                    />
+                                    <p id="member-email-hint" className="text-xs text-slate-500 mt-1.5">
+                                        The email your colleague uses to log in to NexusEd.
+                                    </p>
+                                    {errors.email && (
+                                        <p role="alert" className="text-xs font-medium text-rose-600 mt-1">
+                                            {errors.email}
                                         </p>
                                     )}
                                 </div>
@@ -330,7 +342,7 @@ export default function Dashboard({ organization, employees, invoices, courses, 
 
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting || !selectedUserId || organization.used_seats >= organization.max_seats}
+                                    disabled={isSubmitting || availableSeats === 0}
                                     className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <Users className="w-4 h-4" />
@@ -365,6 +377,11 @@ export default function Dashboard({ organization, employees, invoices, courses, 
                                         placeholder="jane.doe@company.com"
                                         className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-800"
                                     />
+                                    {errors.email && (
+                                        <p role="alert" className="text-xs font-medium text-rose-600 mt-1">
+                                            {errors.email}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div>
@@ -387,7 +404,7 @@ export default function Dashboard({ organization, employees, invoices, courses, 
 
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting || organization.used_seats >= organization.max_seats}
+                                    disabled={isSubmitting || availableSeats === 0}
                                     className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <Mail className="w-4 h-4" />

@@ -103,11 +103,11 @@ class AuthController extends Controller
         if ($validated['role'] === 'corporate') {
             $company = Company::create([
                 'name' => $validated['company_name'] ?? 'Enterprise Team',
-                'vat_number' => $validated['vat_number'] ?? 'EU' . rand(100000000, 999999999),
+                'vat_number' => $validated['vat_number'] ?? 'EU'.rand(100000000, 999999999),
                 'billing_email' => $validated['email'],
-                'billing_address' => $validated['address_street'] . ', ' . $validated['address_city'] . ', ' . $validated['address_postcode'] . ' ' . $validated['address_country'],
+                'billing_address' => $validated['address_street'].', '.$validated['address_city'].', '.$validated['address_postcode'].' '.$validated['address_country'],
                 'country_code' => substr($validated['address_country'], 0, 2),
-                'max_seats' => 10,
+                'max_seats' => 1, // The owner's seat. Paid team licenses add the rest.
                 'used_seats' => 1,
             ]);
             $companyId = $company->id;
@@ -138,7 +138,7 @@ class AuthController extends Controller
         try {
             Mail::to($user->email)->send(new WelcomeEmail($user));
         } catch (\Throwable $e) {
-            Log::error("[Email] Failed to send welcome email: " . $e->getMessage());
+            Log::error('[Email] Failed to send welcome email: '.$e->getMessage());
         }
 
         if ($user->isCorporate()) {

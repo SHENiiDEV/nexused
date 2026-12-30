@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -36,6 +37,13 @@ class BillingController extends Controller
         $paymentMethod = $validated['payment_method'] ?? 'BASIC_CARD';
 
         $user = auth()->user();
+
+        if ($validated['type'] === 'b2b_license' && ! $user->company_id) {
+            throw ValidationException::withMessages([
+                'type' => 'Team licenses can only be bought from a company account.',
+            ]);
+        }
+
         $course = null;
         $amount = 0.00;
         $companyId = null;

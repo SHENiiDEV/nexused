@@ -155,6 +155,21 @@ class PaymentBypassTest extends TestCase
         $this->assertDatabaseMissing('transactions', ['user_id' => $user->id]);
     }
 
+    public function test_checkout_rejects_a_team_license_from_an_account_without_a_company(): void
+    {
+        $user = User::factory()->create(['company_id' => null]);
+
+        $response = $this->actingAs($user)->postJson('/checkout', [
+            'course_id' => Course::first()->id,
+            'type' => 'b2b_license',
+            'gateway' => 'paytech',
+            'seats' => 10,
+        ]);
+
+        $response->assertJsonValidationErrors('type');
+        $this->assertDatabaseMissing('transactions', ['user_id' => $user->id]);
+    }
+
     public function test_checkout_returns_502_when_paytech_does_not_create_the_payment_in_production(): void
     {
         config([

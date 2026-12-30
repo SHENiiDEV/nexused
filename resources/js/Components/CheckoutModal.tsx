@@ -118,6 +118,7 @@ function CheckoutDialog({ onClose, course, initialType = 'b2c_course' }: Omit<Ch
 
     const basePrice = Number(course.price) || 49.0;
     const isB2B = purchaseType === 'b2b_license';
+    const needsCompanyAccount = isB2B && !!auth.user && !auth.user.company_id;
     const selectedMethod = PAYMENT_METHODS.find((method) => method.id === paymentMethod) ?? PAYMENT_METHODS[0];
 
     const listPrice = isB2B ? basePrice * seats : basePrice;
@@ -136,6 +137,10 @@ function CheckoutDialog({ onClose, course, initialType = 'b2c_course' }: Omit<Ch
 
     const handleCheckout = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!auth.user || needsCompanyAccount) {
+            return;
+        }
+
         setIsLoading(true);
         setErrorMessage(null);
 
@@ -352,7 +357,19 @@ function CheckoutDialog({ onClose, course, initialType = 'b2c_course' }: Omit<Ch
                             </div>
                         )}
 
-                        {auth.user ? (
+                        {needsCompanyAccount ? (
+                            <>
+                                <p className="text-sm text-slate-700">
+                                    Teams buy from a company account. Register your company with an email that isn’t on NexusEd yet.
+                                </p>
+                                <Link
+                                    href="/register"
+                                    className="flex h-13 items-center justify-center rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                                >
+                                    Register your company
+                                </Link>
+                            </>
+                        ) : auth.user ? (
                             <button
                                 type="submit"
                                 disabled={isLoading}
@@ -389,9 +406,11 @@ function CheckoutDialog({ onClose, course, initialType = 'b2c_course' }: Omit<Ch
                         <p className="flex items-center justify-center gap-1.5 text-center text-xs text-slate-600">
                             <Lock className="size-3.5 shrink-0 text-emerald-700" />
                             <span>
-                                {auth.user
+                                {auth.user && !needsCompanyAccount
                                     ? selectedMethod.reassurance
-                                    : 'The course is added to your account after payment.'}
+                                    : isB2B
+                                      ? 'Seats are added to your company account after payment.'
+                                      : 'The course is added to your account after payment.'}
                             </span>
                         </p>
                     </div>
