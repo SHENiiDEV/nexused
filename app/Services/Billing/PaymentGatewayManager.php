@@ -65,7 +65,7 @@ class PaymentGatewayManager
             [
                 'id' => 'credit_card',
                 'name' => 'Credit Card',
-                'description' => 'Secure Visa, Mastercard & American Express processing with 3D-Secure 2.2.',
+                'description' => 'Secure Visa and Mastercard processing with 3D-Secure 2.2.',
                 'badge' => 'Instant & Secure',
             ],
         ];

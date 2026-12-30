@@ -56,8 +56,7 @@ interface CourseInProgress {
     course_id: number;
     title: string;
     slug: string;
-    category: string;
-    level: string;
+    category: string | null;
     duration_hours: number;
     thumbnail_url?: string | null;
     total_lessons: number;
@@ -75,8 +74,7 @@ interface RecommendedCourse {
     id: number;
     title: string;
     slug: string;
-    category: string;
-    level: string;
+    category: string | null;
     duration_hours: number;
     price: number;
     thumbnail_url?: string | null;
@@ -370,15 +368,16 @@ export default function StudentDashboard({
                                         <CourseCover
                                             course={course as any}
                                             title={course.title}
-                                            category={course.category}
+                                            category={course.category ?? undefined}
                                             slug={course.slug}
                                             thumbnailUrl={course.thumbnail_url}
-                                            level={course.level}
                                             className="w-full h-full object-cover"
                                         />
-                                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/90 backdrop-blur-xs text-white text-[10px] font-mono font-bold uppercase">
-                                            {course.category}
-                                        </span>
+                                        {course.category && (
+                                            <span className="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] truncate px-2 py-1 rounded-md bg-white text-slate-900 text-[11px] leading-none font-semibold shadow-xs">
+                                                {course.category}
+                                            </span>
+                                        )}
                                     </div>
 
                                     {/* Title & Metadata */}
@@ -391,8 +390,6 @@ export default function StudentDashboard({
                                                 <Clock className="w-3.5 h-3.5 text-slate-400" />
                                                 <span>{course.duration_hours}h total</span>
                                             </span>
-                                            <span>•</span>
-                                            <span className="capitalize">{course.level}</span>
                                         </div>
                                     </div>
 
@@ -581,15 +578,17 @@ export default function StudentDashboard({
                                     className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all group flex flex-col justify-between space-y-3"
                                 >
                                     <div className="space-y-1.5">
-                                        <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                                            {rc.category}
-                                        </span>
+                                        {rc.category && (
+                                            <span className="inline-block text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                                {rc.category}
+                                            </span>
+                                        )}
                                         <h4 className="text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-2">
                                             {rc.title}
                                         </h4>
                                     </div>
                                     <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                                        <span className="text-slate-500 capitalize">{rc.level}</span>
+                                        <span className="text-slate-600">{rc.duration_hours} hours</span>
                                         <span className="font-extrabold text-slate-950">€{rc.price}</span>
                                     </div>
                                 </Link>

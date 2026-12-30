@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { PageProps, User } from '../types';
 import { MegaMenu } from '../Components/MegaMenu';
+import { PaymentMarks } from '../Components/PaymentMarks';
 import {
     Award,
     BookOpen,
@@ -451,7 +452,7 @@ export function AppLayout({ children, title }: AppLayoutProps) {
                     {/* Top row: Brand & Business prompt */}
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-8 border-b border-slate-800 gap-4">
                         <div className="flex items-start gap-3">
-                            <img src="/favicon.svg" alt="NexusEd" className="w-10 h-10 rounded-lg shrink-0 mt-0.5" />
+                            <img src="/favicon.svg" alt="" className="w-10 h-10 rounded-lg shrink-0 mt-0.5 ring-1 ring-white/15" />
                             <div>
                                 <span className="text-xl font-bold text-white tracking-tight">
                                     Nexus<span className="text-emerald-400">Ed</span> Global
@@ -531,31 +532,11 @@ export function AppLayout({ children, title }: AppLayoutProps) {
                             </div>
                         </div>
 
-                        {/* High-Resolution Payment Logos (Visa, MasterCard, PCI DSS) */}
-                        <div className="flex items-center gap-3 flex-wrap justify-center">
-                            <div className="bg-white px-3.5 py-1.5 rounded-lg shadow-sm flex items-center justify-center hover:scale-105 transition-transform" title="Verified by Visa">
-                                <img
-                                    src="/images/payments/visa.png"
-                                    alt="Visa"
-                                    className="h-5 sm:h-6 w-auto object-contain"
-                                />
-                            </div>
-
-                            <div className="bg-white px-3.5 py-1.5 rounded-lg shadow-sm flex items-center justify-center hover:scale-105 transition-transform" title="Mastercard Identity Check">
-                                <img
-                                    src="/images/payments/mastercard.png"
-                                    alt="MasterCard"
-                                    className="h-5 sm:h-6 w-auto object-contain"
-                                />
-                            </div>
-
-                            <div className="bg-white px-3 py-1.5 rounded-lg shadow-sm flex items-center justify-center hover:scale-105 transition-transform" title="PCI-DSS Level 1 Compliant">
-                                <img
-                                    src="/images/payments/pci-dss.png"
-                                    alt="PCI DSS Compliant"
-                                    className="h-5 sm:h-6 w-auto object-contain"
-                                />
-                            </div>
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            <PaymentMarks brands={['visa', 'mastercard', 'apple-pay', 'google-pay']} className="justify-center" />
+                            <span className="inline-flex h-8 items-center justify-center rounded-md bg-white px-1.5">
+                                <img src="/images/payments/pci-dss.png" alt="PCI DSS compliant" className="h-7 w-auto" />
+                            </span>
                         </div>
                     </div>
 
@@ -563,7 +544,7 @@ export function AppLayout({ children, title }: AppLayoutProps) {
                     <div className="pt-6 border-t border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-[11px] text-slate-400">
                         <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2 text-slate-300">
-                                <img src="/favicon.svg" alt="NexusEd" className="w-5 h-5 rounded" />
+                                <img src="/favicon.svg" alt="" className="w-5 h-5 rounded ring-1 ring-white/15" />
                                 <span className="font-semibold text-white">{company?.name || 'TRUE CENTRIC LTD'}</span>
                                 <span>•</span>
                                 <span>Reg. No: <span className="font-mono text-slate-200">{company?.number || '15642952'}</span></span>

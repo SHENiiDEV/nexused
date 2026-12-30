@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Course;
 use App\Models\Enrollment;
-use App\Models\LessonProgress;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -34,6 +33,32 @@ class StudentAndCorporateDashboardTest extends TestCase
             ->where('gamification.rank_title', 'Systems Architect')
             ->has('coursesInProgress')
             ->has('completedCertificates')
+        );
+    }
+
+    public function test_student_dashboard_shows_topic_and_duration_of_enrolled_and_recommended_courses(): void
+    {
+        $user = User::factory()->create(['role' => 'student']);
+        $enrolledCourse = Course::create([
+            'creator_id' => $user->id,
+            'title' => 'English A1',
+            'slug' => 'english-a1',
+            'description' => 'Course description',
+            'price' => 29.00,
+            'status' => 'published',
+            'topic' => 'English Language & Communication',
+            'estimated_hours' => 6,
+        ]);
+        Enrollment::create(['user_id' => $user->id, 'course_id' => $enrolledCourse->id]);
+        $recommendedCourse = Course::where('status', 'published')->whereKeyNot($enrolledCourse->id)->firstOrFail();
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('coursesInProgress.0.category', 'English Language & Communication')
+            ->where('coursesInProgress.0.duration_hours', 6)
+            ->where('recommendedCourses.0.category', $recommendedCourse->topic)
+            ->where('recommendedCourses.0.duration_hours', $recommendedCourse->estimated_hours)
         );
     }
 
@@ -69,7 +94,8 @@ class StudentAndCorporateDashboardTest extends TestCase
         $response->assertStatus(200);
         $response->assertInertia(fn ($page) => $page
             ->component('Corporate/Dashboard')
-            ->where('company.name', 'TechCorp Solutions')
+            ->where('organization.name', 'TechCorp Solutions')
+            ->where('company.name', config('company.name'))
             ->has('availableUsers')
         );
     }

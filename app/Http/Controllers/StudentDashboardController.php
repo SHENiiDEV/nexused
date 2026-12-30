@@ -29,7 +29,7 @@ class StudentDashboardController extends Controller
 
         foreach ($enrollments as $enrollment) {
             $course = $enrollment->course;
-            if (!$course) {
+            if (! $course) {
                 continue;
             }
 
@@ -51,7 +51,7 @@ class StudentDashboardController extends Controller
                 : 0;
 
             // Find next uncompleted lesson to resume
-            $nextLesson = $allLessons->first(fn ($lesson) => !in_array($lesson->id, $completedLessonIds))
+            $nextLesson = $allLessons->first(fn ($lesson) => ! in_array($lesson->id, $completedLessonIds))
                 ?? $allLessons->first();
 
             $courseCard = [
@@ -59,9 +59,8 @@ class StudentDashboardController extends Controller
                 'course_id' => $course->id,
                 'title' => $course->title,
                 'slug' => $course->slug,
-                'category' => $course->category,
-                'level' => $course->level,
-                'duration_hours' => $course->duration_hours,
+                'category' => $course->topic,
+                'duration_hours' => $course->estimated_hours,
                 'thumbnail_url' => $course->thumbnail_url,
                 'total_lessons' => $totalLessonsCount,
                 'completed_lessons' => $completedCount,
@@ -69,7 +68,7 @@ class StudentDashboardController extends Controller
                 'next_lesson_slug' => $nextLesson ? $nextLesson->slug : null,
                 'next_lesson_title' => $nextLesson ? $nextLesson->title : 'Start Course',
                 'enrolled_at' => $enrollment->created_at->format('M d, Y'),
-                'is_completed' => !empty($enrollment->completed_at),
+                'is_completed' => ! empty($enrollment->completed_at),
                 'completed_at' => $enrollment->completed_at ? $enrollment->completed_at->format('M d, Y') : null,
                 'certificate_code' => $enrollment->certificate_code,
             ];
@@ -91,9 +90,8 @@ class StudentDashboardController extends Controller
                 'id' => $c->id,
                 'title' => $c->title,
                 'slug' => $c->slug,
-                'category' => $c->category,
-                'level' => $c->level,
-                'duration_hours' => $c->duration_hours,
+                'category' => $c->topic,
+                'duration_hours' => $c->estimated_hours,
                 'price' => $c->price,
                 'thumbnail_url' => $c->thumbnail_url,
             ]);

@@ -37,14 +37,14 @@ interface PlatformUser {
 }
 
 interface DashboardProps {
-    company: Company;
+    organization: Company;
     employees: EmployeeMetric[];
     invoices: Invoice[];
     courses: Course[];
     availableUsers?: PlatformUser[];
 }
 
-export default function Dashboard({ company, employees, invoices, courses, availableUsers = [] }: DashboardProps) {
+export default function Dashboard({ organization, employees, invoices, courses, availableUsers = [] }: DashboardProps) {
     const [inviteMode, setInviteMode] = useState<'platform' | 'email'>('platform');
     const [selectedUserId, setSelectedUserId] = useState<number | ''>('');
     const [inviteName, setInviteName] = useState('');
@@ -52,7 +52,7 @@ export default function Dashboard({ company, employees, invoices, courses, avail
     const [selectedCourseId, setSelectedCourseId] = useState<number | ''>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const seatUsagePercent = Math.round((company.used_seats / Math.max(1, company.max_seats)) * 100);
+    const seatUsagePercent = Math.round((organization.used_seats / Math.max(1, organization.max_seats)) * 100);
 
     const handleAddPlatformUser = (e: React.FormEvent) => {
         e.preventDefault();
@@ -115,17 +115,17 @@ export default function Dashboard({ company, employees, invoices, courses, avail
                             <Building2 className="w-3.5 h-3.5 text-teal-600" /> B2B Corporate Hub
                         </div>
                         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-                            {company.name}
+                            {organization.name}
                         </h1>
                         <p className="mt-1 text-slate-600 text-sm">
-                            VAT: <span className="font-mono text-slate-800 font-semibold">{company.vat_number || 'DE389201940'}</span> • European Invoicing Standard: Peppol BIS 3.0 / UBL 2.1
+                            VAT: <span className="font-mono text-slate-800 font-semibold">{organization.vat_number || 'DE389201940'}</span> • European Invoicing Standard: Peppol BIS 3.0 / UBL 2.1
                         </p>
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-right shadow-xs">
                         <div className="text-xs text-slate-500 font-medium">Licensed Seats</div>
                         <div className="text-xl font-extrabold font-mono text-emerald-700">
-                            {company.used_seats} / {company.max_seats} Active
+                            {organization.used_seats} / {organization.max_seats} Active
                         </div>
                     </div>
                 </div>
@@ -254,7 +254,7 @@ export default function Dashboard({ company, employees, invoices, courses, avail
                                 <h3 className="text-base font-bold text-slate-950">Add Team Member</h3>
                             </div>
                             <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 font-semibold">
-                                {company.max_seats - company.used_seats} seats left
+                                {organization.max_seats - organization.used_seats} seats left
                             </span>
                         </div>
 
@@ -330,7 +330,7 @@ export default function Dashboard({ company, employees, invoices, courses, avail
 
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting || !selectedUserId || company.used_seats >= company.max_seats}
+                                    disabled={isSubmitting || !selectedUserId || organization.used_seats >= organization.max_seats}
                                     className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <Users className="w-4 h-4" />
@@ -387,7 +387,7 @@ export default function Dashboard({ company, employees, invoices, courses, avail
 
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting || company.used_seats >= company.max_seats}
+                                    disabled={isSubmitting || organization.used_seats >= organization.max_seats}
                                     className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <Mail className="w-4 h-4" />

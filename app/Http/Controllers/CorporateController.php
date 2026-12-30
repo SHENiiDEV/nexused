@@ -6,20 +6,17 @@ use App\Models\Company;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Invoice;
-use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\QuizAttempt;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\B2BInvoiceService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use Inertia\Response;
 
 class CorporateController extends Controller
 {
@@ -28,7 +25,7 @@ class CorporateController extends Controller
         $user = auth()->user();
         $company = $user->company;
 
-        if (!$company) {
+        if (! $company) {
             return redirect()->route('student.dashboard')->with(
                 'error',
                 'No corporate organization found for your account. Please register as a Corporate account or contact your team administrator.'
@@ -50,7 +47,7 @@ class CorporateController extends Controller
 
             return [
                 'id' => $emp->id,
-                'name' => $emp->name . ($emp->surname ? ' ' . $emp->surname : ''),
+                'name' => $emp->name.($emp->surname ? ' '.$emp->surname : ''),
                 'email' => $emp->email,
                 'role' => $emp->role,
                 'enrolled_courses' => $enrollmentCount,
@@ -77,13 +74,13 @@ class CorporateController extends Controller
             ->get(['id', 'name', 'surname', 'email', 'role'])
             ->map(fn ($u) => [
                 'id' => $u->id,
-                'name' => $u->name . ($u->surname ? ' ' . $u->surname : ''),
+                'name' => $u->name.($u->surname ? ' '.$u->surname : ''),
                 'email' => $u->email,
                 'role' => $u->role,
             ]);
 
         return Inertia::render('Corporate/Dashboard', [
-            'company' => $company,
+            'organization' => $company,
             'employees' => $employeeData,
             'invoices' => $invoices,
             'courses' => $courses,
@@ -102,7 +99,7 @@ class CorporateController extends Controller
         ]);
 
         $company = auth()->user()->company;
-        if (!$company) {
+        if (! $company) {
             return redirect()->route('student.dashboard')->with('error', 'Corporate organization not found.');
         }
 
@@ -120,7 +117,7 @@ class CorporateController extends Controller
 
         $company->increment('used_seats');
 
-        if (!empty($validated['course_id'])) {
+        if (! empty($validated['course_id'])) {
             Enrollment::firstOrCreate([
                 'user_id' => $platformUser->id,
                 'course_id' => $validated['course_id'],
@@ -155,14 +152,14 @@ class CorporateController extends Controller
         $employee = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make('nexus_temp_' . Str::random(8)),
+            'password' => Hash::make('nexus_temp_'.Str::random(8)),
             'role' => 'student',
             'company_id' => $company->id,
         ]);
 
         $company->increment('used_seats');
 
-        if (!empty($validated['course_id'])) {
+        if (! empty($validated['course_id'])) {
             Enrollment::create([
                 'user_id' => $employee->id,
                 'course_id' => $validated['course_id'],
@@ -183,6 +180,7 @@ class CorporateController extends Controller
     {
         // Render printable / PDF view
         $html = $invoiceService->renderHtmlInvoice($invoice);
+
         return response($html, 200, ['Content-Type' => 'text/html']);
     }
 
@@ -192,7 +190,7 @@ class CorporateController extends Controller
         if (empty($xml)) {
             $items = [
                 [
-                    'name' => "NexusEd Corporate Team License",
+                    'name' => 'NexusEd Corporate Team License',
                     'quantity' => 1,
                     'unit_price' => $invoice->amount - $invoice->tax_amount,
                     'tax_rate' => 19,
