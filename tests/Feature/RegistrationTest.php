@@ -91,4 +91,13 @@ class RegistrationTest extends TestCase
         $response->assertSessionHasErrors('terms');
         $this->assertGuest();
     }
+
+    public function test_session_cookie_name_survives_php_cookie_parsing(): void
+    {
+        $name = config('session.cookie');
+
+        parse_str("{$name}=value", $parsedCookies);
+
+        $this->assertArrayHasKey($name, $parsedCookies);
+    }
 }

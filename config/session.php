@@ -122,12 +122,14 @@ return [
     | Here you may change the name of the session cookie that is created by
     | the framework. Typically, you should not need to change this value
     | since doing so does not grant a meaningful security improvement.
+    | PHP turns dots and spaces in cookie names into underscores, so a name
+    | with them never matches and every request starts a new session.
     |
     */
 
     'cookie' => env(
         'SESSION_COOKIE',
-        'runevault.session'
+        'nexused_session'
     ),
 
     /*
