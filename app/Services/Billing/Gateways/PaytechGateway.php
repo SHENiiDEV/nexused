@@ -58,7 +58,7 @@ class PaytechGateway implements PaymentGatewayInterface
                 $firstName = $userNames[0] ?: 'Student';
                 $lastName = $userNames[1] ?? 'Learner';
 
-                $phone = preg_replace('/^\+/', '', (string) ($user?->phone ?? '447476928624'));
+                $phone = $this->normalizePhone($user?->phone);
 
                 $customer = array_filter([
                     'referenceId' => (string) ($user?->id ?? '1'),
@@ -72,7 +72,7 @@ class PaytechGateway implements PaymentGatewayInterface
                 $billingAddress = array_filter([
                     'addressLine1' => $user?->address_street ?: '20 Wenlock Road',
                     'city' => $user?->address_city ?: 'London',
-                    'countryCode' => $user?->address_country ?: 'GB',
+                    'countryCode' => $this->normalizeCountryCode($user?->address_country),
                     'postalCode' => $user?->address_postcode ?: 'N1 7GU',
                 ], static fn ($value) => $value !== null && $value !== '');
 
@@ -279,5 +279,94 @@ class PaytechGateway implements PaymentGatewayInterface
 
             return false;
         }
+    }
+
+    /**
+     * Format phone number to Paytech's required "\\d+ \\d+" pattern (e.g. "371 20000000").
+     */
+    protected function normalizePhone(?string $phone): string
+    {
+        $cleaned = trim((string) preg_replace('/[^\d\s]/', '', (string) $phone));
+        $cleaned = (string) preg_replace('/\s+/', ' ', $cleaned);
+
+        if (preg_match('/^\d+\s\d+$/', $cleaned)) {
+            return $cleaned;
+        }
+
+        $digits = (string) preg_replace('/\D/', '', $cleaned);
+        if (strlen($digits) < 5) {
+            return '44 7476928624';
+        }
+
+        $threeDigitCodes = ['351', '352', '353', '354', '355', '356', '357', '358', '359', '370', '371', '372', '373', '374', '375', '376', '377', '378', '380', '381', '382', '385', '386', '387', '389', '420', '421', '423', '971', '972', '973', '974'];
+        $prefixLen = 2;
+
+        if (in_array(substr($digits, 0, 3), $threeDigitCodes, true) && strlen($digits) > 3) {
+            $prefixLen = 3;
+        } elseif (in_array($digits[0], ['1', '7'], true)) {
+            $prefixLen = 1;
+        }
+
+        return substr($digits, 0, $prefixLen).' '.substr($digits, $prefixLen);
+    }
+
+    /**
+     * Normalize country name or code to ISO 3166-1 alpha-2.
+     */
+    protected function normalizeCountryCode(?string $country): string
+    {
+        $trimmed = trim((string) $country);
+        if ($trimmed === '') {
+            return 'GB';
+        }
+
+        if (preg_match('/^[A-Za-z]{2}$/', $trimmed)) {
+            return strtoupper($trimmed);
+        }
+
+        $map = [
+            'austria' => 'AT',
+            'belgium' => 'BE',
+            'bulgaria' => 'BG',
+            'canada' => 'CA',
+            'croatia' => 'HR',
+            'cyprus' => 'CY',
+            'czech republic' => 'CZ',
+            'czechia' => 'CZ',
+            'denmark' => 'DK',
+            'estonia' => 'EE',
+            'finland' => 'FI',
+            'france' => 'FR',
+            'germany' => 'DE',
+            'greece' => 'GR',
+            'hungary' => 'HU',
+            'iceland' => 'IS',
+            'ireland' => 'IE',
+            'italy' => 'IT',
+            'latvia' => 'LV',
+            'lithuania' => 'LT',
+            'luxembourg' => 'LU',
+            'malta' => 'MT',
+            'netherlands' => 'NL',
+            'norway' => 'NO',
+            'poland' => 'PL',
+            'portugal' => 'PT',
+            'romania' => 'RO',
+            'slovakia' => 'SK',
+            'slovenia' => 'SI',
+            'spain' => 'ES',
+            'sweden' => 'SE',
+            'switzerland' => 'CH',
+            'ukraine' => 'UA',
+            'united arab emirates' => 'AE',
+            'united kingdom' => 'GB',
+            'uk' => 'GB',
+            'great britain' => 'GB',
+            'united states' => 'US',
+            'usa' => 'US',
+            'united states of america' => 'US',
+        ];
+
+        return $map[strtolower($trimmed)] ?? 'GB';
     }
 }

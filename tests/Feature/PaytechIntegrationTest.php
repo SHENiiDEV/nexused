@@ -280,4 +280,42 @@ class PaytechIntegrationTest extends TestCase
             Http::assertSent(fn ($request) => $request['paymentMethod'] === $method);
         }
     }
+
+    public function test_initiate_payment_normalizes_country_name_and_phone_for_paytech(): void
+    {
+        Http::fake([
+            'https://engine-sandbox.pay.tech/api/v1/payments' => Http::response([
+                'status' => 200,
+                'result' => [
+                    'id' => 'pt_norm_123',
+                    'state' => 'CHECKOUT',
+                    'redirectUrl' => 'https://engine-sandbox.pay.tech/checkout/pt_norm_123',
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'phone' => '+37120000',
+            'address_country' => 'Germany',
+        ]);
+        $course = Course::first();
+
+        $transaction = Transaction::create([
+            'user_id' => $user->id,
+            'course_id' => $course->id,
+            'amount' => 39.00,
+            'currency' => 'EUR',
+            'payment_gateway' => 'paytech',
+            'status' => 'pending',
+            'transaction_ref' => 'TXN-PT-NORM-'.rand(1000, 9999),
+        ]);
+
+        $gateway = new PaytechGateway;
+        $gateway->initiatePayment($transaction, ['payment_method' => 'APPLEPAY']);
+
+        Http::assertSent(function ($request) {
+            return $request['billingAddress']['countryCode'] === 'DE'
+                && $request['customer']['phone'] === '371 20000';
+        });
+    }
 }
