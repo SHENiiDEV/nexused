@@ -7,6 +7,7 @@ use App\Services\Billing\Gateways\ApplePayGateway;
 use App\Services\Billing\Gateways\CardaqGateway;
 use App\Services\Billing\Gateways\CorefyGateway;
 use App\Services\Billing\Gateways\MockGateway;
+use App\Services\Billing\Gateways\PaytechGateway;
 use InvalidArgumentException;
 
 class PaymentGatewayManager
@@ -18,10 +19,13 @@ class PaymentGatewayManager
 
     public function __construct()
     {
+        $paytech = new PaytechGateway;
+        $this->register('paytech', $paytech);
+        $this->register('credit_card', $paytech);
+        $this->register('card', $paytech);
+
         $corefy = new CorefyGateway;
         $this->register('corefy', $corefy);
-        $this->register('credit_card', $corefy);
-        $this->register('card', $corefy);
 
         $cardaq = new CardaqGateway;
         $this->register('cardaq', $cardaq);

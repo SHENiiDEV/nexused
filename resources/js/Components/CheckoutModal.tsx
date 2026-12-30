@@ -48,7 +48,7 @@ export function CheckoutModal({
                 body: JSON.stringify({
                     course_id: course.id,
                     type: purchaseType,
-                    gateway: 'corefy',
+                    gateway: 'paytech',
                     seats: isB2B ? seats : undefined,
                 }),
             });
@@ -167,7 +167,7 @@ export function CheckoutModal({
                                 <Shield className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                                 <div className="text-xs text-slate-600 leading-relaxed">
                                     <p className="font-semibold text-slate-900 mb-1">
-                                        Secure Payment via Sterling-Pay CardGate
+                                        Secure Payment via Paytech CardGate
                                     </p>
                                     <p>
                                         You will be redirected to the secure Hosted Payment Page to enter your card details and complete 3D-Secure 2.2 authentication.

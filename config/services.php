@@ -52,4 +52,13 @@ return [
         'commerce_id' => env('COREFY_COMMERCE_ID'),
     ],
 
+    'paytech' => [
+        'api_url' => env('PAYTECH_API_URL', 'https://engine-sandbox.pay.tech'),
+        'api_key' => env('PAYTECH_API_KEY'),
+        'signing_key' => env('PAYTECH_SIGNING_KEY'),
+        'payment_method' => env('PAYTECH_PAYMENT_METHOD', 'BASIC_CARD'),
+        'currency' => env('PAYTECH_CURRENCY', 'EUR'),
+        'sandbox' => filter_var(env('PAYTECH_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];
