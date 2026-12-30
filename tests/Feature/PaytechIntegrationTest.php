@@ -249,4 +249,35 @@ class PaytechIntegrationTest extends TestCase
         $refunded = $gateway->refund($transaction, 29.00);
         $this->assertTrue($refunded);
     }
+
+    public function test_checkout_forwards_apple_pay_and_google_pay_methods_to_paytech(): void
+    {
+        Http::fake([
+            'https://engine-sandbox.pay.tech/api/v1/payments' => Http::response([
+                'status' => 200,
+                'result' => [
+                    'id' => 'pt_wallet_789',
+                    'state' => 'CHECKOUT',
+                    'redirectUrl' => 'https://engine-sandbox.pay.tech/checkout/pt_wallet_789',
+                ],
+            ], 200),
+        ]);
+
+        $student = User::firstWhere('role', 'student');
+        $course = Course::first();
+
+        foreach (['APPLEPAY', 'GOOGLEPAY', 'BASIC_CARD'] as $method) {
+            $response = $this->actingAs($student)->postJson('/checkout', [
+                'course_id' => $course->id,
+                'type' => 'b2c_course',
+                'gateway' => 'paytech',
+                'payment_method' => $method,
+            ]);
+
+            $response->assertStatus(200);
+            $response->assertJsonPath('init.redirect_url', 'https://engine-sandbox.pay.tech/checkout/pt_wallet_789');
+
+            Http::assertSent(fn ($request) => $request['paymentMethod'] === $method);
+        }
+    }
 }

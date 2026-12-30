@@ -27,8 +27,11 @@ class BillingController extends Controller
             'course_id' => 'nullable|exists:courses,id',
             'type' => 'required|in:b2c_course,b2b_license',
             'gateway' => 'required|string',
+            'payment_method' => 'nullable|in:BASIC_CARD,APPLEPAY,GOOGLEPAY',
             'seats' => 'nullable|integer|min:5|max:100',
         ]);
+
+        $paymentMethod = $validated['payment_method'] ?? 'BASIC_CARD';
 
         $user = auth()->user();
         $course = null;
@@ -37,16 +40,16 @@ class BillingController extends Controller
 
         if ($validated['type'] === 'b2c_course') {
             $course = Course::findOrFail($validated['course_id']);
-            $amount = (float)$course->price;
+            $amount = (float) $course->price;
         } else {
             // B2B Corporate license purchase
             $seats = $validated['seats'] ?? 10;
-            $basePrice = $validated['course_id'] ? (float)Course::findOrFail($validated['course_id'])->price : 49.00;
+            $basePrice = $validated['course_id'] ? (float) Course::findOrFail($validated['course_id'])->price : 49.00;
             $amount = min(2000.00, round($basePrice * $seats * 0.75, 2)); // 25% corporate volume discount, capped at €2000
             $companyId = $user->company_id;
         }
 
-        $transactionRef = 'TXN-' . strtoupper(Str::random(12));
+        $transactionRef = 'TXN-'.strtoupper(Str::random(12));
 
         $transaction = Transaction::create([
             'user_id' => $user->id,
@@ -59,6 +62,7 @@ class BillingController extends Controller
             'transaction_ref' => $transactionRef,
             'metadata' => [
                 'type' => $validated['type'],
+                'payment_method' => $paymentMethod,
                 'seats' => $validated['seats'] ?? null,
                 'course_title' => $course?->title ?? 'Corporate All-Access License',
             ],
@@ -67,11 +71,15 @@ class BillingController extends Controller
         AuditLogger::record('transaction.initiated', 'Transaction', $transaction->id, [
             'amount' => $amount,
             'gateway' => $validated['gateway'],
+            'payment_method' => $paymentMethod,
             'reference' => $transactionRef,
         ]);
 
         $driver = $gatewayManager->driver($validated['gateway']);
-        $initResult = $driver->initiatePayment($transaction, ['type' => $validated['type']]);
+        $initResult = $driver->initiatePayment($transaction, [
+            'type' => $validated['type'],
+            'payment_method' => $paymentMethod,
+        ]);
 
         return response()->json([
             'success' => true,
@@ -154,7 +162,7 @@ class BillingController extends Controller
                 ));
             }
         } catch (\Throwable $e) {
-            Log::error("[Email] Failed to send course purchased email with invoice: " . $e->getMessage());
+            Log::error('[Email] Failed to send course purchased email with invoice: '.$e->getMessage());
         }
 
         return response()->json([

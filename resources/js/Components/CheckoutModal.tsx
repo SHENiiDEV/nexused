@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Course } from '../types';
-import { CreditCard, ExternalLink, Lock, Shield, ShieldCheck, X } from 'lucide-react';
+import { CreditCard, ExternalLink, Lock, Shield, ShieldCheck, Smartphone, X } from 'lucide-react';
+
+type PaytechMethod = 'BASIC_CARD' | 'APPLEPAY' | 'GOOGLEPAY';
 
 interface CheckoutModalProps {
     isOpen: boolean;
@@ -16,6 +18,7 @@ export function CheckoutModal({
     initialType = 'b2c_course',
 }: CheckoutModalProps) {
     const [purchaseType, setPurchaseType] = useState<'b2c_course' | 'b2b_license'>(initialType);
+    const [paymentMethod, setPaymentMethod] = useState<PaytechMethod>('BASIC_CARD');
     const [seats, setSeats] = useState<number>(10);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -49,6 +52,7 @@ export function CheckoutModal({
                     course_id: course.id,
                     type: purchaseType,
                     gateway: 'paytech',
+                    payment_method: paymentMethod,
                     seats: isB2B ? seats : undefined,
                 }),
             });
@@ -142,22 +146,91 @@ export function CheckoutModal({
                     </div>
                 )}
 
-                {/* Payment Gateway: Redirect Flow to Sterling-Pay / CardGate HPP */}
+                {/* Payment Gateway: Paytech Redirect Flow (BASIC_CARD, APPLEPAY, GOOGLEPAY) */}
                 <form onSubmit={handleCheckout} className="space-y-4 mb-5">
+                    <div className="grid grid-cols-3 gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setPaymentMethod('BASIC_CARD')}
+                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                                paymentMethod === 'BASIC_CARD'
+                                    ? 'border-slate-900 bg-slate-50 shadow-xs'
+                                    : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                        >
+                            <div className="flex items-center justify-between mb-1.5">
+                                <CreditCard className="w-4 h-4 text-slate-900" />
+                                <span className="text-[9px] font-mono font-bold text-slate-500">CARD</span>
+                            </div>
+                            <div className="text-xs font-bold text-slate-950">Credit Card</div>
+                            <div className="text-[10px] text-slate-500">Visa / MC / Amex</div>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setPaymentMethod('APPLEPAY')}
+                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                                paymentMethod === 'APPLEPAY'
+                                    ? 'border-slate-900 bg-slate-50 shadow-xs'
+                                    : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                        >
+                            <div className="flex items-center justify-between mb-1.5">
+                                <Smartphone className="w-4 h-4 text-slate-900" />
+                                <span className="text-[9px] font-mono font-bold text-slate-500">WALLET</span>
+                            </div>
+                            <div className="text-xs font-bold text-slate-950">Apple Pay</div>
+                            <div className="text-[10px] text-slate-500">One-tap checkout</div>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setPaymentMethod('GOOGLEPAY')}
+                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                                paymentMethod === 'GOOGLEPAY'
+                                    ? 'border-slate-900 bg-slate-50 shadow-xs'
+                                    : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                        >
+                            <div className="flex items-center justify-between mb-1.5">
+                                <Smartphone className="w-4 h-4 text-emerald-700" />
+                                <span className="text-[9px] font-mono font-bold text-slate-500">WALLET</span>
+                            </div>
+                            <div className="text-xs font-bold text-slate-950">Google Pay</div>
+                            <div className="text-[10px] text-slate-500">Fast &amp; secure</div>
+                        </button>
+                    </div>
+
                     <div className="p-4 rounded-2xl border-2 border-slate-900 bg-slate-50/50 space-y-3.5">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                             <div className="flex items-center gap-2">
                                 <div className="p-1.5 rounded-lg bg-slate-900 text-white">
-                                    <CreditCard className="w-4 h-4" />
+                                    {paymentMethod === 'BASIC_CARD' ? (
+                                        <CreditCard className="w-4 h-4" />
+                                    ) : (
+                                        <Smartphone className="w-4 h-4" />
+                                    )}
                                 </div>
-                                <span className="font-bold text-sm text-slate-950">Credit / Debit Card</span>
+                                <span className="font-bold text-sm text-slate-950">
+                                    {paymentMethod === 'BASIC_CARD'
+                                        ? 'Credit / Debit Card'
+                                        : paymentMethod === 'APPLEPAY'
+                                            ? 'Apple Pay'
+                                            : 'Google Pay'}
+                                </span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                                <span className="text-blue-600">VISA</span>
-                                <span>•</span>
-                                <span className="text-amber-600">MC</span>
-                                <span>•</span>
-                                <span className="text-sky-600">AMEX</span>
+                                {paymentMethod === 'BASIC_CARD' ? (
+                                    <>
+                                        <span className="text-blue-600">VISA</span>
+                                        <span>•</span>
+                                        <span className="text-amber-600">MC</span>
+                                        <span>•</span>
+                                        <span className="text-sky-600">AMEX</span>
+                                    </>
+                                ) : (
+                                    <span className="text-emerald-700">{paymentMethod}</span>
+                                )}
                             </div>
                         </div>
 
@@ -170,7 +243,9 @@ export function CheckoutModal({
                                         Secure Payment via Paytech CardGate
                                     </p>
                                     <p>
-                                        You will be redirected to the secure Hosted Payment Page to enter your card details and complete 3D-Secure 2.2 authentication.
+                                        {paymentMethod === 'BASIC_CARD'
+                                            ? 'You will be redirected to the secure Hosted Payment Page to enter your card details and complete 3D-Secure 2.2 authentication.'
+                                            : `You will be redirected to the secure Paytech checkout page to authorize your payment with ${paymentMethod === 'APPLEPAY' ? 'Apple Pay' : 'Google Pay'}.`}
                                     </p>
                                 </div>
                             </div>
@@ -224,7 +299,14 @@ export function CheckoutModal({
                         ) : (
                             <>
                                 <Lock className="w-4 h-4 text-emerald-400" />
-                                <span>Pay €{totalPrice.toFixed(2)} with Credit Card</span>
+                                <span>
+                                    Pay €{totalPrice.toFixed(2)} with{' '}
+                                    {paymentMethod === 'BASIC_CARD'
+                                        ? 'Credit Card'
+                                        : paymentMethod === 'APPLEPAY'
+                                            ? 'Apple Pay'
+                                            : 'Google Pay'}
+                                </span>
                                 <ExternalLink className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
                             </>
                         )}
