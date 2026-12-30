@@ -105,6 +105,23 @@ class CoursePlayerTest extends TestCase
             : $response->assertRedirect("/courses/{$course->slug}");
     }
 
+    public function test_course_player_opens_for_a_team_license_buyer_without_a_company(): void
+    {
+        $buyer = User::factory()->create();
+        Transaction::create([
+            'user_id' => $buyer->id,
+            'amount' => 367.50,
+            'payment_gateway' => 'paytech',
+            'status' => 'completed',
+            'transaction_ref' => 'TXN-TEAM-NO-COMPANY',
+            'metadata' => ['type' => 'b2b_license', 'seats' => 10],
+        ]);
+
+        $this->actingAs($buyer)
+            ->get('/learn/'.Course::first()->slug)
+            ->assertOk();
+    }
+
     public function test_lesson_completion_returns_403_without_a_purchase(): void
     {
         $user = User::factory()->create();

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,17 @@ class Transaction extends Model
             'amount' => 'decimal:2',
             'metadata' => 'array',
         ];
+    }
+
+    /**
+     * Limit the query to paid team licenses. They cover the whole catalog.
+     *
+     * @param  Builder<Transaction>  $query
+     */
+    public function scopePaidTeamLicense(Builder $query): void
+    {
+        $query->where('metadata->type', 'b2b_license')
+            ->whereIn('status', ['completed', 'processed']);
     }
 
     public function user(): BelongsTo

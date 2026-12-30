@@ -77,7 +77,8 @@ class User extends Authenticatable
         return $this->isAdmin()
             || $course->creator()->is($this)
             || $this->enrollments()->where('course_id', $course->id)->exists()
-            || ($this->company?->hasPaidLicense() ?? false);
+            || $this->transactions()->paidTeamLicense()->exists()
+            || ($this->company?->transactions()->paidTeamLicense()->exists() ?? false);
     }
 
     public function company(): BelongsTo
