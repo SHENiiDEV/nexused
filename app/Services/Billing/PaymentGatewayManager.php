@@ -27,10 +27,22 @@ class PaymentGatewayManager
         $corefy = new CorefyGateway;
         $this->register('corefy', $corefy);
 
-        $cardaq = new CardaqGateway;
-        $this->register('cardaq', $cardaq);
-        $this->register('apple_pay', new ApplePayGateway);
-        $this->register('mock', new MockGateway);
+        // These drivers never contact a payment provider, and their webhook secrets are in the source code.
+        if (MockGateway::isEnabled()) {
+            $this->register('cardaq', new CardaqGateway);
+            $this->register('apple_pay', new ApplePayGateway);
+            $this->register('mock', new MockGateway);
+        }
+    }
+
+    /**
+     * Get the gateway names that can be used in the current environment.
+     *
+     * @return array<int, string>
+     */
+    public function getSupportedGateways(): array
+    {
+        return array_keys($this->drivers);
     }
 
     public function register(string $name, PaymentGatewayInterface $driver): self
@@ -45,8 +57,7 @@ class PaymentGatewayManager
         $name = strtolower($name ?? 'credit_card');
 
         if ($name === 'credit_card') {
-            // Default to Cardaq or Mock
-            return $this->drivers['credit_card'] ?? $this->drivers['mock'];
+            return $this->drivers['credit_card'];
         }
 
         if (! isset($this->drivers[$name])) {

@@ -29,7 +29,11 @@ class LearnController extends Controller
             ->with(['modules.lessons.quizzes.options'])
             ->firstOrFail();
 
-        // Check or auto-enroll if user is owner / admin or has enrollment
+        if (! $user->canLearn($course)) {
+            return redirect()->route('courses.show', $courseSlug)
+                ->with('error', 'Buy this course to open its lessons.');
+        }
+
         $enrollment = Enrollment::firstOrCreate(
             ['user_id' => $user->id, 'course_id' => $course->id],
             ['company_id' => $user->company_id]
@@ -45,7 +49,7 @@ class LearnController extends Controller
             $currentLesson = $allLessons->firstWhere('slug', $lessonSlug);
         }
 
-        if (!$currentLesson) {
+        if (! $currentLesson) {
             // Find first uncompleted lesson, or default to first
             $completedIds = LessonProgress::where('user_id', $user->id)
                 ->whereIn('lesson_id', $allLessons->pluck('id'))
@@ -53,7 +57,7 @@ class LearnController extends Controller
                 ->pluck('lesson_id')
                 ->toArray();
 
-            $currentLesson = $allLessons->first(fn($l) => !in_array($l->id, $completedIds)) ?? $allLessons->first();
+            $currentLesson = $allLessons->first(fn ($l) => ! in_array($l->id, $completedIds)) ?? $allLessons->first();
         }
 
         $completedLessonIds = LessonProgress::where('user_id', $user->id)
@@ -83,6 +87,7 @@ class LearnController extends Controller
     public function completeLesson(Request $request, Lesson $lesson): JsonResponse
     {
         $user = auth()->user();
+        abort_unless($user->canLearn($lesson->module->course), 403);
 
         $progress = LessonProgress::updateOrCreate(
             ['user_id' => $user->id, 'lesson_id' => $lesson->id],
@@ -90,9 +95,9 @@ class LearnController extends Controller
         );
 
         $course = $lesson->module->course;
-        $totalLessons = Lesson::whereHas('module', fn($q) => $q->where('course_id', $course->id))->count();
+        $totalLessons = Lesson::whereHas('module', fn ($q) => $q->where('course_id', $course->id))->count();
         $completedCount = LessonProgress::where('user_id', $user->id)
-            ->whereHas('lesson.module', fn($q) => $q->where('course_id', $course->id))
+            ->whereHas('lesson.module', fn ($q) => $q->where('course_id', $course->id))
             ->where('is_completed', true)
             ->count();
 
@@ -104,8 +109,8 @@ class LearnController extends Controller
         $certificateCode = null;
 
         if ($completedCount >= $totalLessons && $enrollment) {
-            if (!$enrollment->completed_at) {
-                $certificateCode = 'CERT-' . strtoupper(Str::random(10));
+            if (! $enrollment->completed_at) {
+                $certificateCode = 'CERT-'.strtoupper(Str::random(10));
                 $enrollment->update([
                     'completed_at' => now(),
                     'certificate_code' => $certificateCode,
@@ -136,6 +141,8 @@ class LearnController extends Controller
         ]);
 
         $user = auth()->user();
+        abort_unless($user->canLearn($quiz->lesson->module->course), 403);
+
         $selectedOption = QuizOption::where('quiz_id', $quiz->id)
             ->where('id', $request->input('quiz_option_id'))
             ->firstOrFail();

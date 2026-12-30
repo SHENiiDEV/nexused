@@ -11,6 +11,11 @@ use Illuminate\Support\Str;
 
 class CorefyGateway implements PaymentGatewayInterface
 {
+    /**
+     * Values published in this repository. Anyone can sign a webhook with them.
+     */
+    protected const EXAMPLE_WEBHOOK_SECRETS = ['your_webhook_secret', 'whsec_xxxxxxxxxxxxxxxxxxxx'];
+
     protected string $apiUrl;
 
     protected ?string $accountId;
@@ -32,9 +37,7 @@ class CorefyGateway implements PaymentGatewayInterface
         $this->apiKey = config('services.corefy.api_key', env('COREFY_API_KEY'));
         $this->webhookSecret = (string) (config('services.corefy.webhook_secret')
             ?: config('services.corefy.secret_key')
-            ?: env('COREFY_WEBHOOK_SECRET')
-            ?: env('COREFY_SECRET_KEY')
-            ?: 'your_webhook_secret');
+            ?: '');
         $this->service = (string) config('services.corefy.service', env('COREFY_SERVICE', 'payment_card_eur_hpp'));
         $this->currency = (string) config('services.corefy.currency', env('COREFY_CURRENCY', 'EUR'));
         $this->testMode = (bool) config('services.corefy.test_mode', filter_var(env('COREFY_TEST_MODE', false), FILTER_VALIDATE_BOOLEAN));
@@ -210,6 +213,12 @@ class CorefyGateway implements PaymentGatewayInterface
      */
     public function verifySignature(Request $request): bool
     {
+        if (in_array($this->webhookSecret, ['', ...self::EXAMPLE_WEBHOOK_SECRETS], true)) {
+            Log::error('[CorefyGateway] Webhook rejected: COREFY_WEBHOOK_SECRET is not configured');
+
+            return false;
+        }
+
         $signature = $request->header('X-Signature') ?? $request->header('Signature') ?? $request->input('signature');
         if (empty($signature)) {
             Log::warning('[CorefyGateway] Webhook missing signature header');

@@ -69,6 +69,17 @@ class User extends Authenticatable
         return $this->role === 'student';
     }
 
+    /**
+     * Determine whether the user may open the lessons of a course.
+     */
+    public function canLearn(Course $course): bool
+    {
+        return $this->isAdmin()
+            || $course->creator()->is($this)
+            || $this->enrollments()->where('course_id', $course->id)->exists()
+            || ($this->company?->hasPaidLicense() ?? false);
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);

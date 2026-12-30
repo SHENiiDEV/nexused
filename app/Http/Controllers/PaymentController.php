@@ -127,10 +127,12 @@ class PaymentController extends Controller
 
         $validated = $request->validate([
             'cart' => 'required|array|min:1',
+            'cart.*.quantity' => 'nullable|integer|min:1',
+            'cart.*.price' => 'nullable|numeric|min:0',
             'paymentMethod' => 'nullable|string',
         ]);
 
-        $cart = $validated['cart'];
+        $cart = $request->input('cart');
         $paymentMethod = $validated['paymentMethod'] ?? 'card';
 
         $totalAmount = 0.00;

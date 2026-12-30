@@ -30,6 +30,17 @@ class Company extends Model
         return $this->hasMany(Transaction::class);
     }
 
+    /**
+     * Team licenses cover the whole catalog, so one paid license opens every course to the team.
+     */
+    public function hasPaidLicense(): bool
+    {
+        return $this->transactions()
+            ->where('metadata->type', 'b2b_license')
+            ->whereIn('status', ['completed', 'processed'])
+            ->exists();
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

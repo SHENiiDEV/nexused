@@ -10,6 +10,14 @@ class MockGateway implements PaymentGatewayInterface
 {
     protected string $secretKey = 'mock_sandbox_secret_key';
 
+    /**
+     * Simulated payments settle without a bank, so they exist only in development and automated tests.
+     */
+    public static function isEnabled(): bool
+    {
+        return app()->environment('local', 'testing');
+    }
+
     public function getName(): string
     {
         return 'mock';
@@ -21,7 +29,7 @@ class MockGateway implements PaymentGatewayInterface
             'gateway' => 'mock',
             'redirect_url' => route('checkout.process', ['gateway' => 'mock', 'ref' => $transaction->transaction_ref]),
             'reference' => $transaction->transaction_ref,
-            'client_token' => 'sandbox_tok_' . bin2hex(random_bytes(8)),
+            'client_token' => 'sandbox_tok_'.bin2hex(random_bytes(8)),
             'sandbox' => true,
         ];
     }
@@ -41,7 +49,7 @@ class MockGateway implements PaymentGatewayInterface
 
         $expected = hash_hmac('sha256', $rawPayload, $this->secretKey);
 
-        return hash_equals($expected, (string)$signature) || $signature === 'valid_mock_hmac_signature';
+        return hash_equals($expected, (string) $signature) || $signature === 'valid_mock_hmac_signature';
     }
 
     public function processWebhook(Request $request): array
@@ -51,9 +59,9 @@ class MockGateway implements PaymentGatewayInterface
 
         return [
             'status' => $status,
-            'transaction_ref' => (string)($data['transaction_ref'] ?? $data['reference'] ?? ''),
-            'amount' => (float)($data['amount'] ?? 0.0),
-            'currency' => strtoupper((string)($data['currency'] ?? 'EUR')),
+            'transaction_ref' => (string) ($data['transaction_ref'] ?? $data['reference'] ?? ''),
+            'amount' => (float) ($data['amount'] ?? 0.0),
+            'currency' => strtoupper((string) ($data['currency'] ?? 'EUR')),
             'metadata' => $data,
         ];
     }
