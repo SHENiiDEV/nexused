@@ -149,4 +149,22 @@ class B2BInvoiceTest extends TestCase
         $this->assertNotEmpty($pdfBinary);
         $this->assertStringStartsWith('%PDF-', $pdfBinary);
     }
+
+    public function test_team_license_invoice_without_a_company_is_not_issued_to_another_company(): void
+    {
+        $buyer = User::factory()->create(['name' => 'Solo Buyer', 'company_id' => null]);
+        $transaction = Transaction::create([
+            'user_id' => $buyer->id,
+            'amount' => 367.50,
+            'payment_gateway' => 'paytech',
+            'status' => 'completed',
+            'transaction_ref' => 'TXN-TEAM-NO-COMPANY',
+            'metadata' => ['type' => 'b2b_license', 'seats' => 10],
+        ]);
+
+        $invoice = (new B2BInvoiceService)->getOrCreateInvoice($transaction);
+
+        $this->assertNull($invoice->company_id);
+        $this->assertSame('Solo Buyer', $invoice->customer_name);
+    }
 }

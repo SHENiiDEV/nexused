@@ -3,6 +3,7 @@ import { Course } from '../../types';
 import { AppLayout } from '../../Layouts/AppLayout';
 import { CheckoutModal } from '../../Components/CheckoutModal';
 import { CourseCover } from '../../Components/CourseCover';
+import { PaymentMarks } from '../../Components/PaymentMarks';
 import {
     BookOpen,
     Building2,
@@ -25,11 +26,21 @@ interface ShowProps {
     availableGateways: Array<{ id: string; name: string; description: string; badge: string }>;
 }
 
+function pluralize(count: number, noun: string): string {
+    return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 export default function Show({ course, isEnrolled, completedLessonsCount, availableGateways }: ShowProps) {
     const [modalOpen, setModalOpen] = useState(false);
     const [modalType, setModalType] = useState<'b2c_course' | 'b2b_license'>('b2c_course');
 
     const totalLessons = course.modules?.reduce((acc, mod) => acc + (mod.lessons?.length || 0), 0) || 0;
+
+    const learningOutcomes = [
+        ...(course.modules ?? []).slice(0, 4).map((mod) => mod.title),
+        'Hands-on quizzes with instant feedback and explanations',
+        'Verified completion certificate conferred upon passing all modules',
+    ];
 
     const openModal = (type: 'b2c_course' | 'b2b_license') => {
         setModalType(type);
@@ -80,23 +91,13 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
                         {/* What you'll learn */}
                         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4 shadow-xs">
                             <h2 className="text-lg font-bold text-slate-950">What you will learn</h2>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700">
-                                <div className="flex items-start gap-2">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                    <span>Master stateful distributed invariants and consensus algorithms</span>
-                                </div>
-                                <div className="flex items-start gap-2">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                    <span>Deploy scalable event streams with backpressure control</span>
-                                </div>
-                                <div className="flex items-start gap-2">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                    <span>Hands-on quizzes with instant feedback and architectural explanations</span>
-                                </div>
-                                <div className="flex items-start gap-2">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                    <span>Verified completion certificate conferred upon passing all modules</span>
-                                </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-slate-700">
+                                {learningOutcomes.map((outcome) => (
+                                    <div key={outcome} className="flex items-start gap-2">
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                                        <span>{outcome}</span>
+                                    </div>
+                                ))}
                             </div>
                         </div>
 
@@ -106,7 +107,7 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
                                 <div>
                                     <h2 className="text-xl font-bold text-slate-950">Course Content</h2>
                                     <p className="text-xs text-slate-500 mt-0.5">
-                                        {course.modules?.length || 0} modules • {totalLessons} lectures • {course.estimated_hours}h total length
+                                        {pluralize(course.modules?.length || 0, 'module')} • {pluralize(totalLessons, 'lecture')} • {course.estimated_hours}h total length
                                     </p>
                                 </div>
                             </div>
@@ -116,13 +117,13 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
                                     <div key={mod.id} className="p-4 sm:p-5">
                                         <div className="flex items-center justify-between font-semibold text-slate-900 text-sm">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-mono text-emerald-700 font-bold">
+                                                <span className="shrink-0 self-start text-emerald-700 font-bold">
                                                     Module {modIdx + 1}:
                                                 </span>
                                                 <span>{mod.title}</span>
                                             </div>
-                                            <span className="text-xs text-slate-500 font-mono">
-                                                {mod.lessons?.length || 0} lectures
+                                            <span className="shrink-0 pl-3 text-xs text-slate-500 tabular-nums">
+                                                {pluralize(mod.lessons?.length || 0, 'lecture')}
                                             </span>
                                         </div>
 
@@ -152,14 +153,12 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
                     <div className="lg:sticky lg:top-24 space-y-6">
                         <div className="rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden space-y-6">
                             <CourseCover course={course} aspectRatio="video" />
-                            <div className="p-6 sm:p-8 pt-0 space-y-6">
+                            <div className="p-6 sm:p-8 pt-0 sm:pt-0 space-y-6">
                             <div className="border-b border-slate-100 pb-5">
-                                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                                    Lifetime Access
+                                <div className="text-4xl font-extrabold tracking-tight text-slate-950 tabular-nums">
+                                    €{Number(course.price).toFixed(2)}
                                 </div>
-                                <div className="text-4xl font-extrabold text-slate-950 font-mono flex items-baseline gap-2">
-                                    <span>€{Number(course.price).toFixed(2)}</span>
-                                </div>
+                                <div className="text-sm text-slate-600 mt-1">One payment, lifetime access</div>
                             </div>
 
                             {isEnrolled ? (
@@ -185,39 +184,44 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
                                     <button
                                         type="button"
                                         onClick={() => openModal('b2c_course')}
-                                        className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-xs sm:text-sm text-center transition-all shadow-md shadow-emerald-900/10 flex items-center justify-center gap-2"
+                                        className="w-full py-3.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm text-center transition-colors flex items-center justify-center gap-2 cursor-pointer"
                                     >
-                                        <span>Enroll Now (€{Number(course.price).toFixed(2)})</span>
+                                        <span>Enroll Now</span>
                                     </button>
 
                                     <button
                                         type="button"
                                         onClick={() => openModal('b2b_license')}
-                                        className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs text-center transition-colors flex items-center justify-center gap-2"
+                                        className="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm text-center transition-colors flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         <Building2 className="w-3.5 h-3.5 text-teal-700" />
                                         <span>Corporate B2B Team License</span>
                                     </button>
+
+                                    <PaymentMarks
+                                        brands={['visa', 'mastercard', 'apple-pay', 'google-pay']}
+                                        className="justify-center pt-1"
+                                    />
                                 </div>
                             )}
 
                             {/* Features list */}
-                            <ul className="space-y-2.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                            <ul className="space-y-2.5 text-sm text-slate-600 pt-5 border-t border-slate-100">
                                 <li className="flex items-center gap-2">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                    <span>Zero-reload instant SPA course player</span>
+                                    <span>Lessons open instantly in the course player</span>
                                 </li>
                                 <li className="flex items-center gap-2">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                    <span>Interactive code snippets & architecture quizzes</span>
+                                    <span>Interactive lessons and quizzes</span>
                                 </li>
                                 <li className="flex items-center gap-2">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                    <span>Multi-gateway payment with HMAC verification</span>
+                                    <span>Secure payment with 3D-Secure confirmation</span>
                                 </li>
                                 <li className="flex items-center gap-2">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                    <span>Automated Peppol UBL 2.1 e-invoicing for B2B</span>
+                                    <span>Peppol UBL 2.1 e-invoices for companies</span>
                                 </li>
                             </ul>
                             </div>
@@ -229,10 +233,10 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
             {/* Mobile Sticky Bottom Enrollment / Action Bar */}
             <div className="lg:hidden fixed bottom-16 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 p-3 sm:p-4 flex items-center justify-between gap-3 shadow-xl">
                 <div className="flex flex-col">
-                    <div className="text-[10px] text-slate-500 font-mono uppercase font-bold">
-                        {isEnrolled ? 'Enrollment Active' : 'Lifetime Access'}
+                    <div className="text-xs text-slate-600 font-medium">
+                        {isEnrolled ? 'You are enrolled' : 'Lifetime access'}
                     </div>
-                    <div className="text-base sm:text-lg font-black text-slate-950 font-mono flex items-baseline gap-1">
+                    <div className="text-base sm:text-lg font-extrabold text-slate-950 tabular-nums flex items-baseline gap-1">
                         <span>€{Number(course.price).toFixed(2)}</span>
                     </div>
                 </div>
@@ -250,14 +254,14 @@ export default function Show({ course, isEnrolled, completedLessonsCount, availa
                         <button
                             type="button"
                             onClick={() => openModal('b2b_license')}
-                            className="px-3 py-2 rounded-xl border border-slate-300 text-slate-800 font-semibold text-xs"
+                            className="px-4 py-3 rounded-xl border border-slate-300 text-slate-800 font-semibold text-sm cursor-pointer"
                         >
                             B2B
                         </button>
                         <button
                             type="button"
                             onClick={() => openModal('b2c_course')}
-                            className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-900/10 flex items-center gap-1.5 cursor-pointer"
+                            className="px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                             <span>Enroll Now</span>
                         </button>

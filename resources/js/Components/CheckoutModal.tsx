@@ -1,44 +1,151 @@
-import React, { useState } from 'react';
-import { Course } from '../types';
-import { CreditCard, ExternalLink, Lock, Shield, ShieldCheck, Smartphone, X } from 'lucide-react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { Course, PageProps } from '../types';
+import { CourseCover } from './CourseCover';
+import { PaymentBrand, PaymentMarks } from './PaymentMarks';
+import { AlertCircle, Check, Lock, X } from 'lucide-react';
 
+type PurchaseType = 'b2c_course' | 'b2b_license';
 type PaytechMethod = 'BASIC_CARD' | 'APPLEPAY' | 'GOOGLEPAY';
 
 interface CheckoutModalProps {
     isOpen: boolean;
     onClose: () => void;
     course: Course;
-    initialType?: 'b2c_course' | 'b2b_license';
+    initialType?: PurchaseType;
 }
 
-export function CheckoutModal({
-    isOpen,
-    onClose,
-    course,
-    initialType = 'b2c_course',
-}: CheckoutModalProps) {
-    const [purchaseType, setPurchaseType] = useState<'b2c_course' | 'b2b_license'>(initialType);
+const PURCHASE_TYPES: Array<{ id: PurchaseType; label: string }> = [
+    { id: 'b2c_course', label: 'Just me' },
+    { id: 'b2b_license', label: 'My team' },
+];
+
+const PAYMENT_METHODS: Array<{
+    id: PaytechMethod;
+    label: string;
+    description: string;
+    payWith: string;
+    reassurance: string;
+    brands: PaymentBrand[];
+}> = [
+    {
+        id: 'BASIC_CARD',
+        label: 'Card',
+        description: 'Credit or debit',
+        payWith: 'by card',
+        reassurance: 'Card details go straight to Paytech, not to us.',
+        brands: ['visa', 'mastercard'],
+    },
+    {
+        id: 'APPLEPAY',
+        label: 'Apple Pay',
+        description: 'On your Apple device',
+        payWith: 'with Apple Pay',
+        reassurance: 'You’ll confirm the payment on Paytech’s secure page.',
+        brands: ['apple-pay'],
+    },
+    {
+        id: 'GOOGLEPAY',
+        label: 'Google Pay',
+        description: 'With your Google account',
+        payWith: 'with Google Pay',
+        reassurance: 'You’ll confirm the payment on Paytech’s secure page.',
+        brands: ['google-pay'],
+    },
+];
+
+const TEAM_DISCOUNT = 0.25;
+const TEAM_PRICE_CAP = 2000;
+
+const PAYMENT_PAGE_ERROR =
+    'The payment page didn’t open, so you haven’t been charged. Try again, or choose another payment method.';
+const SESSION_ERROR = 'Your session has expired. Log in again to finish your purchase.';
+
+const euroFormatter = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+
+function formatEuro(amount: number): string {
+    return euroFormatter.format(amount);
+}
+
+/**
+ * The dialog mounts on every opening, so it always starts from the purchase type that was clicked.
+ */
+export function CheckoutModal({ isOpen, ...dialogProps }: CheckoutModalProps) {
+    return isOpen ? <CheckoutDialog {...dialogProps} /> : null;
+}
+
+function CheckoutDialog({ onClose, course, initialType = 'b2c_course' }: Omit<CheckoutModalProps, 'isOpen'>) {
+    const { auth } = usePage<PageProps>().props;
+    const fieldId = useId();
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const requestRef = useRef<AbortController | null>(null);
+
+    const [purchaseType, setPurchaseType] = useState<PurchaseType>(initialType);
     const [paymentMethod, setPaymentMethod] = useState<PaytechMethod>('BASIC_CARD');
     const [seats, setSeats] = useState<number>(10);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-    if (!isOpen) return null;
+    useLayoutEffect(() => {
+        const dialog = dialogRef.current;
+        const root = document.documentElement;
+        const { overflow, scrollbarGutter } = root.style;
+
+        dialog?.showModal();
+        root.style.scrollbarGutter = 'stable';
+        root.style.overflow = 'hidden';
+
+        return () => {
+            requestRef.current?.abort();
+            dialog?.close();
+            root.style.overflow = overflow;
+            root.style.scrollbarGutter = scrollbarGutter;
+        };
+    }, []);
+
+    // Browser "Back" from the payment page can restore this page as it was left, mid-redirect.
+    useEffect(() => {
+        const handlePageShow = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                setIsLoading(false);
+            }
+        };
+
+        window.addEventListener('pageshow', handlePageShow);
+
+        return () => window.removeEventListener('pageshow', handlePageShow);
+    }, []);
 
     const basePrice = Number(course.price) || 49.0;
     const isB2B = purchaseType === 'b2b_license';
+    const needsCompanyAccount = isB2B && !!auth.user && !auth.user.company_id;
+    const selectedMethod = PAYMENT_METHODS.find((method) => method.id === paymentMethod) ?? PAYMENT_METHODS[0];
 
-    // B2B 25% discount, capped at €2000
-    const calculatedPrice = isB2B
-        ? Math.min(2000, Math.round(basePrice * seats * 0.75 * 100) / 100)
-        : basePrice;
+    const listPrice = isB2B ? basePrice * seats : basePrice;
+    const discountedPrice = isB2B ? Math.round(listPrice * (1 - TEAM_DISCOUNT) * 100) / 100 : listPrice;
+    const totalPrice = isB2B ? Math.min(TEAM_PRICE_CAP, discountedPrice) : discountedPrice;
 
-    const totalPrice = calculatedPrice;
+    const lessonsCount =
+        course.lessons_count ?? course.modules?.reduce((count, module) => count + (module.lessons?.length || 0), 0) ?? 0;
+    const included = [
+        lessonsCount > 0
+            ? `${lessonsCount} ${lessonsCount === 1 ? 'lesson' : 'lessons'}, about ${course.estimated_hours} hours`
+            : `About ${course.estimated_hours} hours of learning`,
+        isB2B ? 'Progress analytics for your whole team' : 'Lifetime access',
+        isB2B ? 'Seat invitations and Peppol UBL 2.1 e-invoices' : 'Certificate when you finish',
+    ];
 
     const handleCheckout = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!auth.user || needsCompanyAccount) {
+            return;
+        }
+
         setIsLoading(true);
         setErrorMessage(null);
+
+        const request = new AbortController();
+        requestRef.current = request;
 
         try {
             const res = await fetch('/checkout', {
@@ -55,264 +162,260 @@ export function CheckoutModal({
                     payment_method: paymentMethod,
                     seats: isB2B ? seats : undefined,
                 }),
+                signal: request.signal,
             });
 
-            const data = await res.json();
+            const data = res.ok ? await res.json() : null;
+            const redirectUrl = data?.init?.hppUrl || data?.init?.redirect_url || data?.hppUrl || data?.redirect_url;
 
-            if (!res.ok) {
-                throw new Error(data.message || data.error || 'Checkout initialization failed');
-            }
-
-            // Redirect flow: instantly redirect customer to Hosted Payment Page (Sterling-Pay / CardGate)
-            const redirectUrl = data.init?.hppUrl || data.init?.redirect_url || data.hppUrl || data.redirect_url;
             if (redirectUrl) {
                 window.location.href = redirectUrl;
                 return;
             }
 
-            throw new Error('Payment gateway did not provide a valid redirect URL.');
-        } catch (err: any) {
-            setErrorMessage(err.message || 'Payment initiation failed. Please try again.');
-            setIsLoading(false);
+            setErrorMessage(res.status === 401 || res.status === 419 ? SESSION_ERROR : PAYMENT_PAGE_ERROR);
+        } catch {
+            if (request.signal.aborted) {
+                return;
+            }
+            setErrorMessage(PAYMENT_PAGE_ERROR);
         }
+
+        setIsLoading(false);
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-            <div className="relative w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl overflow-hidden text-slate-900 my-8">
-                {/* Close Button */}
-                <button
-                    onClick={onClose}
-                    className="absolute top-5 right-5 p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                    aria-label="Close modal"
-                >
-                    <X className="w-5 h-5" />
-                </button>
+        <dialog
+            ref={dialogRef}
+            aria-labelledby={`${fieldId}-title`}
+            onCancel={(e) => {
+                e.preventDefault();
+                onClose();
+            }}
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget) {
+                    onClose();
+                }
+            }}
+            className="m-auto w-full max-w-full overflow-hidden rounded-t-3xl bg-slate-950 text-slate-900 shadow-2xl transition duration-200 ease-out backdrop:bg-slate-950/60 motion-reduce:transition-none max-sm:mb-0 max-sm:max-h-[94dvh] sm:max-h-[calc(100dvh-2rem)] sm:max-w-xl sm:rounded-3xl md:max-w-4xl starting:translate-y-4 starting:opacity-0"
+        >
+            <button
+                type="button"
+                onClick={onClose}
+                className="absolute top-3 right-3 z-10 flex size-10 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-emerald-500 md:text-slate-500 md:hover:bg-slate-100 md:hover:text-slate-900"
+                aria-label="Close checkout"
+            >
+                <X className="size-5" />
+            </button>
 
-                <div className="mb-5">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 mb-2">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> 256-Bit SSL Encrypted Checkout
-                    </span>
-                    <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">
-                        Enroll in {course.title}
-                    </h2>
-                </div>
-
-                {/* Purchase Type Selector */}
-                <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-5">
-                    <button
-                        type="button"
-                        onClick={() => setPurchaseType('b2c_course')}
-                        className={`py-2 px-3 text-xs sm:text-sm font-bold rounded-lg transition-all ${
-                            !isB2B
-                                ? 'bg-white text-slate-950 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                    >
-                        Individual (€{basePrice.toFixed(2)})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setPurchaseType('b2b_license')}
-                        className={`py-2 px-3 text-xs sm:text-sm font-bold rounded-lg transition-all ${
-                            isB2B
-                                ? 'bg-white text-slate-950 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                    >
-                        Corporate B2B License
-                    </button>
-                </div>
-
-                {/* B2B Seats Range */}
-                {isB2B && (
-                    <div className="mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200">
-                        <div className="flex justify-between items-center mb-2">
-                            <label className="text-xs font-bold text-slate-700">Department Seats</label>
-                            <span className="text-xs font-mono font-bold text-emerald-700">{seats} Seats (25% off)</span>
-                        </div>
-                        <input
-                            type="range"
-                            min="5"
-                            max="50"
-                            step="5"
-                            value={seats}
-                            onChange={(e) => setSeats(Number(e.target.value))}
-                            className="w-full accent-emerald-600 cursor-pointer"
+            <form
+                onSubmit={handleCheckout}
+                className="grid max-h-[inherit] overflow-y-auto overscroll-contain md:grid-cols-[5fr_7fr]"
+            >
+                {/* Order summary */}
+                <section className="flex flex-col gap-5 bg-slate-950 p-5 text-slate-300 sm:p-8">
+                    <div className="flex items-center gap-4 pr-10 md:flex-col md:items-stretch md:gap-5 md:pr-0">
+                        <CourseCover
+                            course={course}
+                            aspectRatio="wide"
+                            className="w-24 shrink-0 rounded-lg md:w-full md:rounded-xl"
                         />
-                        <p className="mt-2 text-[11px] text-slate-500">
-                            Includes employee analytics dashboard, seat invitation management, and Peppol UBL 2.1 e-invoices.
-                        </p>
-                    </div>
-                )}
-
-                {/* Payment Gateway: Paytech Redirect Flow (BASIC_CARD, APPLEPAY, GOOGLEPAY) */}
-                <form onSubmit={handleCheckout} className="space-y-4 mb-5">
-                    <div className="grid grid-cols-3 gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setPaymentMethod('BASIC_CARD')}
-                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                                paymentMethod === 'BASIC_CARD'
-                                    ? 'border-slate-900 bg-slate-50 shadow-xs'
-                                    : 'border-slate-200 bg-white hover:border-slate-300'
-                            }`}
+                        <h2
+                            id={`${fieldId}-title`}
+                            className="line-clamp-3 text-base leading-snug font-bold tracking-tight text-balance text-white md:line-clamp-none md:text-xl"
                         >
-                            <div className="flex items-center justify-between mb-1.5">
-                                <CreditCard className="w-4 h-4 text-slate-900" />
-                                <span className="text-[9px] font-mono font-bold text-slate-500">CARD</span>
-                            </div>
-                            <div className="text-xs font-bold text-slate-950">Credit Card</div>
-                            <div className="text-[10px] text-slate-500">Visa / MC / Amex</div>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setPaymentMethod('APPLEPAY')}
-                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                                paymentMethod === 'APPLEPAY'
-                                    ? 'border-slate-900 bg-slate-50 shadow-xs'
-                                    : 'border-slate-200 bg-white hover:border-slate-300'
-                            }`}
-                        >
-                            <div className="flex items-center justify-between mb-1.5">
-                                <Smartphone className="w-4 h-4 text-slate-900" />
-                                <span className="text-[9px] font-mono font-bold text-slate-500">WALLET</span>
-                            </div>
-                            <div className="text-xs font-bold text-slate-950">Apple Pay</div>
-                            <div className="text-[10px] text-slate-500">One-tap checkout</div>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setPaymentMethod('GOOGLEPAY')}
-                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                                paymentMethod === 'GOOGLEPAY'
-                                    ? 'border-slate-900 bg-slate-50 shadow-xs'
-                                    : 'border-slate-200 bg-white hover:border-slate-300'
-                            }`}
-                        >
-                            <div className="flex items-center justify-between mb-1.5">
-                                <Smartphone className="w-4 h-4 text-emerald-700" />
-                                <span className="text-[9px] font-mono font-bold text-slate-500">WALLET</span>
-                            </div>
-                            <div className="text-xs font-bold text-slate-950">Google Pay</div>
-                            <div className="text-[10px] text-slate-500">Fast &amp; secure</div>
-                        </button>
+                            {course.title}
+                        </h2>
                     </div>
 
-                    <div className="p-4 rounded-2xl border-2 border-slate-900 bg-slate-50/50 space-y-3.5">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                            <div className="flex items-center gap-2">
-                                <div className="p-1.5 rounded-lg bg-slate-900 text-white">
-                                    {paymentMethod === 'BASIC_CARD' ? (
-                                        <CreditCard className="w-4 h-4" />
-                                    ) : (
-                                        <Smartphone className="w-4 h-4" />
-                                    )}
+                    <ul className="hidden space-y-2.5 text-sm md:block">
+                        {included.map((item) => (
+                            <li key={item} className="flex items-start gap-2.5">
+                                <Check className="mt-0.5 size-4 shrink-0 text-emerald-400" />
+                                <span>{item}</span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    <dl className="space-y-2 border-t border-white/15 pt-4 text-sm tabular-nums md:mt-auto">
+                        {isB2B && (
+                            <>
+                                <div className="flex justify-between gap-4">
+                                    <dt>
+                                        {seats} seats × {formatEuro(basePrice)}
+                                    </dt>
+                                    <dd className="text-white">{formatEuro(listPrice)}</dd>
                                 </div>
-                                <span className="font-bold text-sm text-slate-950">
-                                    {paymentMethod === 'BASIC_CARD'
-                                        ? 'Credit / Debit Card'
-                                        : paymentMethod === 'APPLEPAY'
-                                            ? 'Apple Pay'
-                                            : 'Google Pay'}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                                {paymentMethod === 'BASIC_CARD' ? (
-                                    <>
-                                        <span className="text-blue-600">VISA</span>
-                                        <span>•</span>
-                                        <span className="text-amber-600">MC</span>
-                                        <span>•</span>
-                                        <span className="text-sky-600">AMEX</span>
-                                    </>
-                                ) : (
-                                    <span className="text-emerald-700">{paymentMethod}</span>
+                                <div className="flex justify-between gap-4">
+                                    <dt>Team discount, 25%</dt>
+                                    <dd className="text-emerald-400">−{formatEuro(listPrice - discountedPrice)}</dd>
+                                </div>
+                                {discountedPrice > TEAM_PRICE_CAP && (
+                                    <div className="flex justify-between gap-4">
+                                        <dt>Team price cap, {formatEuro(TEAM_PRICE_CAP)}</dt>
+                                        <dd className="text-emerald-400">−{formatEuro(discountedPrice - TEAM_PRICE_CAP)}</dd>
+                                    </div>
                                 )}
+                            </>
+                        )}
+                        <div className="flex items-baseline justify-between gap-4">
+                            <dt className="font-semibold text-white">Total</dt>
+                            <dd className="text-2xl font-bold tracking-tight text-white md:text-3xl" aria-live="polite">
+                                {formatEuro(totalPrice)}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                {/* Payment */}
+                <section className="flex flex-col gap-6 bg-white p-5 sm:p-8">
+                    <fieldset>
+                        <legend className="mb-2.5 text-sm font-semibold text-slate-900">Who is this course for?</legend>
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                            {PURCHASE_TYPES.map((type) => (
+                                <label
+                                    key={type.id}
+                                    className="flex h-10 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900 has-checked:bg-white has-checked:text-slate-950 has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-emerald-600"
+                                >
+                                    <input
+                                        type="radio"
+                                        name={`${fieldId}-type`}
+                                        value={type.id}
+                                        checked={purchaseType === type.id}
+                                        onChange={() => setPurchaseType(type.id)}
+                                        className="sr-only"
+                                    />
+                                    {type.label}
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
+
+                    {isB2B && (
+                        <div>
+                            <div className="flex items-baseline justify-between">
+                                <label htmlFor={`${fieldId}-seats`} className="text-sm font-semibold text-slate-900">
+                                    Seats
+                                </label>
+                                <output htmlFor={`${fieldId}-seats`} className="text-lg font-bold text-slate-950 tabular-nums">
+                                    {seats}
+                                </output>
                             </div>
-                        </div>
-
-                        {/* Redirect Flow Notice */}
-                        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
-                            <div className="flex items-start gap-2.5">
-                                <Shield className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                <div className="text-xs text-slate-600 leading-relaxed">
-                                    <p className="font-semibold text-slate-900 mb-1">
-                                        Secure Payment via Paytech CardGate
-                                    </p>
-                                    <p>
-                                        {paymentMethod === 'BASIC_CARD'
-                                            ? 'You will be redirected to the secure Hosted Payment Page to enter your card details and complete 3D-Secure 2.2 authentication.'
-                                            : `You will be redirected to the secure Paytech checkout page to authorize your payment with ${paymentMethod === 'APPLEPAY' ? 'Apple Pay' : 'Google Pay'}.`}
-                                    </p>
-                                </div>
+                            <input
+                                id={`${fieldId}-seats`}
+                                type="range"
+                                min="5"
+                                max="50"
+                                step="5"
+                                value={seats}
+                                onChange={(e) => setSeats(Number(e.target.value))}
+                                className="mt-1 h-6 w-full cursor-pointer accent-emerald-700"
+                            />
+                            <div className="flex justify-between text-xs text-slate-500 tabular-nums" aria-hidden="true">
+                                <span>5</span>
+                                <span>50</span>
                             </div>
-
-                            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 font-medium">
-                                <span className="flex items-center gap-1">
-                                    <Lock className="w-3 h-3 text-emerald-600" /> PCI-DSS Level 1
-                                </span>
-                                <span className="flex items-center gap-1">
-                                    <ShieldCheck className="w-3 h-3 text-emerald-600" /> 3D-Secure 2.2
-                                </span>
-                                <span>Instant Enrollment</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Price Breakdown */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 divide-y divide-slate-200/80 text-xs">
-                        <div className="flex justify-between pb-1.5 text-slate-600">
-                            <span>Subtotal:</span>
-                            <span className="font-mono font-semibold text-slate-900">€{calculatedPrice.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between pt-1.5 text-sm font-bold text-slate-950">
-                            <span>Total Due:</span>
-                            <span className="font-mono text-emerald-700">€{totalPrice.toFixed(2)} EUR</span>
-                        </div>
-                    </div>
-
-                    {errorMessage && (
-                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                            {errorMessage}
                         </div>
                     )}
 
-                    <p className="text-xs leading-relaxed text-slate-600">
+                    <fieldset>
+                        <legend className="mb-2.5 text-sm font-semibold text-slate-900">Payment method</legend>
+                        <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200">
+                            {PAYMENT_METHODS.map((method) => (
+                                <label
+                                    key={method.id}
+                                    className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50 has-checked:bg-emerald-50 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-emerald-600"
+                                >
+                                    <input
+                                        type="radio"
+                                        name={`${fieldId}-method`}
+                                        value={method.id}
+                                        checked={paymentMethod === method.id}
+                                        onChange={() => setPaymentMethod(method.id)}
+                                        className="size-4.5 shrink-0 cursor-pointer accent-emerald-700 outline-none"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm font-semibold text-slate-950">{method.label}</span>
+                                        <span className="block text-xs text-slate-600">{method.description}</span>
+                                    </span>
+                                    <PaymentMarks brands={method.brands} className="shrink-0" />
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
+
+                    <p className="text-xs leading-relaxed text-slate-600 md:mt-auto">
                         Digital access is activated after payment confirmation. {isB2B && 'Team licenses are one-time purchases with no automatic renewal. '}
                         Read the <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-emerald-700 underline">Terms of Service</a> and <a href="/delivery-and-returns" target="_blank" rel="noopener noreferrer" className="text-emerald-700 underline">Delivery, Withdrawal &amp; Refund Policy</a> before paying. Consumers have a 14-day right of withdrawal; starting a course does not by itself waive that right. These links open in a new tab.
                     </p>
 
-                    {/* Pay Button */}
-                    <button
-                        type="submit"
-                        disabled={isLoading}
-                        className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-sm transition-all shadow-md disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                        {isLoading ? (
-                            <>
-                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                <span>Redirecting to Payment Gateway...</span>
-                            </>
-                        ) : (
-                            <>
-                                <Lock className="w-4 h-4 text-emerald-400" />
-                                <span>
-                                    Pay €{totalPrice.toFixed(2)} with{' '}
-                                    {paymentMethod === 'BASIC_CARD'
-                                        ? 'Credit Card'
-                                        : paymentMethod === 'APPLEPAY'
-                                            ? 'Apple Pay'
-                                            : 'Google Pay'}
-                                </span>
-                                <ExternalLink className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
-                            </>
+                    <div className="sticky bottom-0 -mx-5 -mb-5 space-y-2.5 border-t border-slate-200 bg-white px-5 pt-3 pb-4 sm:-mx-8 sm:-mb-8 sm:px-8 sm:pb-6 md:-mt-4 md:border-0 md:pb-8">
+                        {errorMessage && (
+                            <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-rose-50 p-3 text-sm text-rose-900">
+                                <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                                <span>{errorMessage}</span>
+                            </div>
                         )}
-                    </button>
-                </form>
-            </div>
-        </div>
+
+                        {needsCompanyAccount ? (
+                            <>
+                                <p className="text-sm text-slate-700">
+                                    Teams buy from a company account. Register your company with an email that isn’t on NexusEd yet.
+                                </p>
+                                <Link
+                                    href="/register"
+                                    className="flex h-13 items-center justify-center rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                                >
+                                    Register your company
+                                </Link>
+                            </>
+                        ) : auth.user ? (
+                            <button
+                                type="submit"
+                                disabled={isLoading}
+                                className="flex h-13 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-progress disabled:bg-emerald-800"
+                            >
+                                {isLoading ? (
+                                    <>
+                                        <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                                        <span>Opening the payment page…</span>
+                                    </>
+                                ) : (
+                                    <span className="tabular-nums">
+                                        Pay {formatEuro(totalPrice)} {selectedMethod.payWith}
+                                    </span>
+                                )}
+                            </button>
+                        ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                                <Link
+                                    href="/login"
+                                    className="flex h-13 items-center justify-center rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                                >
+                                    Log in to pay
+                                </Link>
+                                <Link
+                                    href="/register"
+                                    className="flex h-13 items-center justify-center rounded-xl border border-slate-300 px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                                >
+                                    Create account
+                                </Link>
+                            </div>
+                        )}
+
+                        <p className="flex items-center justify-center gap-1.5 text-center text-xs text-slate-600">
+                            <Lock className="size-3.5 shrink-0 text-emerald-700" />
+                            <span>
+                                {auth.user && !needsCompanyAccount
+                                    ? selectedMethod.reassurance
+                                    : isB2B
+                                      ? 'Seats are added to your company account after payment.'
+                                      : 'The course is added to your account after payment.'}
+                            </span>
+                        </p>
+                    </div>
+                </section>
+            </form>
+        </dialog>
     );
 }

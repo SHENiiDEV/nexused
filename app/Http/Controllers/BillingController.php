@@ -9,6 +9,7 @@ use App\Models\Enrollment;
 use App\Models\Transaction;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\B2BInvoiceService;
+use App\Services\Billing\Gateways\MockGateway;
 use App\Services\Billing\PaymentGatewayManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,7 +29,7 @@ class BillingController extends Controller
         $validated = $request->validate([
             'course_id' => 'nullable|exists:courses,id',
             'type' => 'required|in:b2c_course,b2b_license',
-            'gateway' => 'required|string',
+            'gateway' => ['required', 'string', Rule::in($gatewayManager->getSupportedGateways())],
             'payment_method' => 'nullable|in:BASIC_CARD,APPLEPAY,GOOGLEPAY',
             'seats' => 'nullable|integer|min:5|max:100',
         ]);
@@ -34,6 +37,13 @@ class BillingController extends Controller
         $paymentMethod = $validated['payment_method'] ?? 'BASIC_CARD';
 
         $user = auth()->user();
+
+        if ($validated['type'] === 'b2b_license' && ! $user->company_id) {
+            throw ValidationException::withMessages([
+                'type' => 'Team licenses can only be bought from a company account.',
+            ]);
+        }
+
         $course = null;
         $amount = 0.00;
         $companyId = null;
@@ -81,6 +91,16 @@ class BillingController extends Controller
             'payment_method' => $paymentMethod,
         ]);
 
+        if (($initResult['flow'] ?? null) === 'redirect' && empty($initResult['redirect_url'])) {
+            $transaction->update(['status' => 'failed']);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'The payment page could not be opened. You have not been charged.',
+                'transaction_ref' => $transactionRef,
+            ], 502);
+        }
+
         return response()->json([
             'success' => true,
             'transaction_ref' => $transactionRef,
@@ -95,7 +115,11 @@ class BillingController extends Controller
      */
     public function process(Request $request, string $gateway, string $ref): Response|RedirectResponse
     {
-        $transaction = Transaction::where('transaction_ref', $ref)->firstOrFail();
+        abort_unless(MockGateway::isEnabled(), 404);
+
+        $transaction = Transaction::where('transaction_ref', $ref)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
 
         return Inertia::render('Billing/Process', [
             'transaction' => $transaction,
@@ -111,6 +135,8 @@ class BillingController extends Controller
         Transaction $transaction,
         B2BInvoiceService $invoiceService
     ): JsonResponse {
+        abort_unless(MockGateway::isEnabled() && $transaction->user()->is($request->user()), 404);
+
         if ($transaction->status === 'completed') {
             return response()->json(['success' => true, 'already_completed' => true]);
         }

@@ -91,4 +91,39 @@ class RegistrationTest extends TestCase
         $response->assertSessionHasErrors('terms');
         $this->assertGuest();
     }
+
+    public function test_session_cookie_name_survives_php_cookie_parsing(): void
+    {
+        $name = config('session.cookie');
+
+        parse_str("{$name}=value", $parsedCookies);
+
+        $this->assertArrayHasKey($name, $parsedCookies);
+    }
+
+    public function test_new_company_starts_with_only_the_owners_seat(): void
+    {
+        $this->post('/register', [
+            'name' => 'Dana',
+            'surname' => 'Berg',
+            'email' => 'dana.berg@example.com',
+            'phone' => '+44 20 7946 0912',
+            'date_of_birth' => '1990-04-02',
+            'address_street' => 'Baker Street 221B',
+            'address_city' => 'London',
+            'address_country' => 'United Kingdom',
+            'address_postcode' => 'NW1 6XE',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => 'on',
+            'role' => 'corporate',
+            'company_name' => 'Northwind Training',
+        ])->assertRedirect('/corporate/dashboard');
+
+        $this->assertDatabaseHas('companies', [
+            'name' => 'Northwind Training',
+            'max_seats' => 1,
+            'used_seats' => 1,
+        ]);
+    }
 }

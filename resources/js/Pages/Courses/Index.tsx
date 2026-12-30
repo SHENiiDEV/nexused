@@ -5,6 +5,7 @@ import { CheckoutModal } from '../../Components/CheckoutModal';
 import { CourseCover } from '../../Components/CourseCover';
 import { HeroSection } from '../../Components/HeroSection';
 import { BrandMarquee } from '../../Components/BrandMarquee';
+import { COURSE_TRACKS, CourseTrackId, getCourseTrack } from '../../constants/courseTracks';
 import {
     Award,
     BookOpen,
@@ -38,11 +39,10 @@ interface IndexProps {
     enrolledCourseIds: number[];
 }
 
-const CATEGORY_CARDS = [
+const CATEGORY_CARDS: Array<{ title: string; desc: string; badge: string; searchQuery: string; tabId: CourseTrackId }> = [
     {
         title: 'Business English & Global Fluency',
         desc: 'Executive C1 vocabulary, negotiations, meetings & international communication',
-        icon: '🌐',
         badge: 'Top Career Skill',
         searchQuery: 'English',
         tabId: 'languages',
@@ -50,7 +50,6 @@ const CATEGORY_CARDS = [
     {
         title: 'Product Design & UX Mastery',
         desc: 'Figma design systems, UX research, wireframing & usability testing',
-        icon: '🎨',
         badge: 'High Demand',
         searchQuery: 'Design',
         tabId: 'design',
@@ -58,7 +57,6 @@ const CATEGORY_CARDS = [
     {
         title: 'Agile & Scrum Leadership',
         desc: 'Scrum Master, sprint delivery, Kanban & cross-functional leadership',
-        icon: '⚡',
         badge: 'Leadership',
         searchQuery: 'Agile',
         tabId: 'management',
@@ -66,7 +64,6 @@ const CATEGORY_CARDS = [
     {
         title: 'Corporate Finance & Growth',
         desc: 'DCF valuation, financial models, performance & growth marketing',
-        icon: '📈',
         badge: 'Business',
         searchQuery: 'Finance',
         tabId: 'business',
@@ -74,7 +71,6 @@ const CATEGORY_CARDS = [
     {
         title: 'Distributed Systems in Go',
         desc: 'Kafka, Raft consensus, microservices & low-latency concurrency',
-        icon: '⚙️',
         badge: 'High Salary',
         searchQuery: 'Distributed',
         tabId: 'distributed',
@@ -82,7 +78,6 @@ const CATEGORY_CARDS = [
     {
         title: 'Production AI & Agents',
         desc: 'OpenAI API, function calling, RAG & autonomous pipelines',
-        icon: '🧠',
         badge: 'Trending Now',
         searchQuery: 'AI',
         tabId: 'ai',
@@ -152,37 +147,7 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
         return 'intermediate';
     };
 
-    // Category matching helper
-    const matchCategory = (c: Course, catId: string) => {
-        if (catId === 'all') return true;
-        const lowerTitle = (c.title || '').toLowerCase();
-        const lowerTopic = (c.topic || '').toLowerCase();
-        const lowerDesc = (c.description || '').toLowerCase();
-        const text = `${lowerTitle} ${lowerTopic} ${lowerDesc}`;
-
-        if (catId === 'languages') {
-            return text.includes('english') || text.includes('german') || text.includes('spanish') || text.includes('speaking') || text.includes('language') || text.includes('writing') || text.includes('negotiation');
-        }
-        if (catId === 'design') {
-            return text.includes('design') || text.includes('figma') || text.includes('ux') || text.includes('ui') || text.includes('typography') || text.includes('animation');
-        }
-        if (catId === 'management') {
-            return text.includes('agile') || text.includes('scrum') || text.includes('kanban') || text.includes('management') || text.includes('leadership') || text.includes('okr') || text.includes('prd');
-        }
-        if (catId === 'business') {
-            return text.includes('finance') || text.includes('valuation') || text.includes('marketing') || text.includes('growth') || text.includes('saas') || text.includes('fundraising') || text.includes('sales') || text.includes('peppol') || text.includes('accounting');
-        }
-        if (catId === 'distributed') {
-            return text.includes('distributed') || text.includes('go') || text.includes('golang') || text.includes('rust') || text.includes('kafka') || text.includes('postgres') || text.includes('backend') || text.includes('laravel');
-        }
-        if (catId === 'ai') {
-            return text.includes('ai') || text.includes('agent') || text.includes('llm') || text.includes('openai') || text.includes('neural') || text.includes('deep learning') || text.includes('python') || text.includes('vector');
-        }
-        if (catId === 'cloud') {
-            return text.includes('cloud') || text.includes('kubernetes') || text.includes('k8s') || text.includes('docker') || text.includes('terraform') || text.includes('linux') || text.includes('security') || text.includes('zero-trust') || text.includes('cicd');
-        }
-        return true;
-    };
+    const matchCategory = (c: Course, catId: string) => catId === 'all' || getCourseTrack(c.topic, c.title).id === catId;
 
     // Filter by category, level, and instant search query
     const filteredCourses = courses.filter((c) => {
@@ -247,31 +212,29 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {CATEGORY_CARDS.map((cat, idx) => (
-                        <button
-                            key={idx}
-                            type="button"
-                            onClick={() => selectCategoryTab(cat.tabId)}
-                            className="text-left p-6 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer"
-                        >
-                            <div className="space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-3xl">{cat.icon}</span>
-                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono">
-                                        {cat.badge}
+                    {CATEGORY_CARDS.map((cat) => {
+                        const track = COURSE_TRACKS.find(({ id }) => id === cat.tabId) ?? COURSE_TRACKS[0];
+                        const TrackIcon = track.icon;
+
+                        return (
+                            <button
+                                key={cat.tabId}
+                                type="button"
+                                onClick={() => selectCategoryTab(cat.tabId)}
+                                className="text-left p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all group flex items-start gap-4 cursor-pointer"
+                            >
+                                <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${track.tint}`}>
+                                    <TrackIcon className="size-6" />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block text-base font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                                        {cat.title}
                                     </span>
-                                </div>
-                                <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                                    {cat.title}
-                                </h3>
-                                <p className="text-xs text-slate-600 leading-relaxed">{cat.desc}</p>
-                            </div>
-                            <div className="mt-5 pt-3 border-t border-slate-100 text-xs font-semibold text-emerald-700 flex items-center justify-between">
-                                <span>Explore Track Courses</span>
-                                <span className="group-hover:translate-x-1 transition-transform">→</span>
-                            </div>
-                        </button>
-                    ))}
+                                    <span className="mt-1 block text-sm text-slate-600 leading-relaxed">{cat.desc}</span>
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 
@@ -290,13 +253,7 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
                 <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto scrollbar-none py-1">
                     {[
                         { id: 'all', label: 'All Tracks' },
-                        { id: 'languages', label: 'Languages & English' },
-                        { id: 'design', label: 'Design & UX' },
-                        { id: 'management', label: 'Agile & Leadership' },
-                        { id: 'business', label: 'Finance & Growth' },
-                        { id: 'distributed', label: 'Distributed & Go' },
-                        { id: 'ai', label: 'AI & Machine Learning' },
-                        { id: 'cloud', label: 'Cloud & Security' },
+                        ...COURSE_TRACKS,
                     ].map((tab) => {
                         const count = courses.filter((c) => matchCategory(c, tab.id)).length;
                         return (
@@ -482,11 +439,11 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
                                             <div>
                                                 <div className="mb-2 flex items-center gap-1.5 flex-wrap">
                                                     {course.topic && (
-                                                        <span className="inline-block text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
+                                                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                                                             {course.topic}
                                                         </span>
                                                     )}
-                                                    <span className={`inline-block text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded border font-mono ${levelBadgeStyle}`}>
+                                                    <span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded border ${levelBadgeStyle}`}>
                                                         {levelBadgeText}
                                                     </span>
                                                 </div>
@@ -502,7 +459,9 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
                                                 <div className="flex items-center gap-3 text-xs text-slate-600 mt-3 pt-2 border-t border-slate-100/80">
                                                     <span>{course.estimated_hours || 6} total hours</span>
                                                     <span>•</span>
-                                                    <span>{course.modules_count ?? 3} modules</span>
+                                                    <span>
+                                                        {course.modules_count ?? 3} {course.modules_count === 1 ? 'module' : 'modules'}
+                                                    </span>
                                                     <span>•</span>
                                                     <span className="text-emerald-700 font-medium">Verified Certificate</span>
                                                 </div>
@@ -511,10 +470,10 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
                                             {/* Price and Actions */}
                                             <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                                                 <div className="flex items-baseline gap-2">
-                                                    <span className="text-lg font-bold text-slate-950 font-mono">
+                                                    <span className="text-lg font-bold text-slate-950 tabular-nums">
                                                         €{priceNum.toFixed(2)}
                                                     </span>
-                                                    <span className="text-xs text-slate-600 line-through font-mono">
+                                                    <span className="text-xs text-slate-600 line-through tabular-nums">
                                                         €{originalPrice}.00
                                                     </span>
                                                 </div>
@@ -531,14 +490,14 @@ export default function Index({ courses, filters, enrolledCourseIds }: IndexProp
                                                         <button
                                                             type="button"
                                                             onClick={() => openCheckout(course, 'b2c_course')}
-                                                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer"
+                                                            className="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer"
                                                         >
                                                             Enroll
                                                         </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => openCheckout(course, 'b2b_license')}
-                                                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                                                            className="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
                                                             title="Corporate team license"
                                                         >
                                                             B2B

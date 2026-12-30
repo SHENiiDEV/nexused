@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\Log;
 
 class PaytechGateway implements PaymentGatewayInterface
 {
+    /**
+     * The value shipped in .env.example. Anyone can sign a webhook with it.
+     */
+    protected const EXAMPLE_SIGNING_KEY = 'your_shop_signing_key';
+
     protected string $apiUrl;
 
     protected ?string $apiKey;
@@ -129,7 +134,7 @@ class PaytechGateway implements PaymentGatewayInterface
             }
         }
 
-        if (! $redirectUrl) {
+        if (! $redirectUrl && MockGateway::isEnabled()) {
             $redirectUrl = route('checkout.process', [
                 'gateway' => 'paytech',
                 'ref' => $transaction->transaction_ref,
@@ -187,7 +192,7 @@ class PaytechGateway implements PaymentGatewayInterface
     {
         $signature = (string) ($request->header('Signature') ?: $request->header('X-Signature') ?: '');
 
-        if ($signature === '' || $this->signingKey === '') {
+        if ($signature === '' || in_array($this->signingKey, ['', self::EXAMPLE_SIGNING_KEY], true)) {
             return false;
         }
 
